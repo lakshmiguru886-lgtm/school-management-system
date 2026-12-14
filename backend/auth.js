@@ -11,16 +11,19 @@ router.post('/login', (req, res) => {
     const sql = 'SELECT * FROM users WHERE email = ?';
 
     db.query(sql, [email], async (err, results) => {
-        if (err) {
-            return res.status(500).json({ message: 'Database error' });
-        }
+       if (err) {
+    console.log('LOGIN DATABASE ERROR:', err);
+    return res.status(500).json({
+        message: err.message
+    });
+}
 
         if (results.length === 0) {
             return res.status(401).json({ message: 'Invalid email or password' });
         }
 
         const user = results[0];
-        const validPassword = await bcrypt.compare(password, user.password_hash);
+        const validPassword = await bcrypt.compare(password, user.password);
 
         if (!validPassword) {
             return res.status(401).json({ message: 'Invalid email or password' });
