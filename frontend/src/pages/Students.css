@@ -1,1 +1,189 @@
-/* Student page styles are shared through DashboardLayout.css. */
+
+.students-page {
+  min-height: 100vh;
+  padding: 28px;
+  background: #f4f8ff;
+  color: #123b70;
+}
+
+.students-top,
+.table-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  flex-wrap: wrap;
+}
+
+.students-top h1 {
+  margin: 0;
+  font-size: 28px;
+}
+
+.students-top p,
+.higher-description {
+  color: #71839b;
+  margin: 7px 0 20px;
+}
+
+.students-page h2 {
+  font-size: 21px;
+  margin: 25px 0 16px;
+}
+
+.student-actions {
+  display: flex;
+  gap: 12px;
+}
+
+.primary-btn,
+.outline-btn {
+  padding: 11px 18px;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.primary-btn {
+  background: #0861bd;
+  color: white;
+  border: 1px solid #0861bd;
+}
+
+.outline-btn {
+  background: white;
+  color: #0755a4;
+  border: 1px solid #0755a4;
+}
+
+.student-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.student-card {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 22px;
+  background: #e3f0ff;
+  border-radius: 13px;
+}
+
+.student-card > span {
+  font-size: 35px;
+  background: #c9e2ff;
+  padding: 12px;
+  border-radius: 50%;
+}
+
+.student-card h3 {
+  margin: 0;
+  font-size: 29px;
+  color: #0755a4;
+}
+
+.student-card p {
+  margin: 5px 0;
+  color: #172f50;
+}
+
+.student-card small {
+  color: #60758e;
+}
+
+.table-heading span {
+  color: #0755a4;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.table-container {
+  overflow-x: auto;
+  background: white;
+  border: 1px solid #d5e3f3;
+  border-radius: 11px;
+}
+
+.students-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 650px;
+}
+
+.students-table th {
+  background: #0755a4;
+  color: white;
+  padding: 13px;
+  text-align: center;
+}
+
+.students-table td {
+  padding: 10px 13px;
+  border-bottom: 1px solid #dce6f2;
+  text-align: center;
+}
+
+.students-table td:first-child {
+  text-align: left;
+}
+
+.students-table tbody tr:hover {
+  background: #f0f7ff;
+}
+
+.student-counter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+}
+
+.student-counter strong {
+  min-width: 35px;
+  font-size: 16px;
+}
+
+.student-counter button {
+  width: 28px;
+  height: 28px;
+  border: 1px solid #b7d4f3;
+  background: #e8f3ff;
+  color: #0755a4;
+  border-radius: 6px;
+  font-size: 19px;
+  cursor: pointer;
+}
+
+.student-counter button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.higher-heading {
+  margin-top: 32px !important;
+}
+
+.group-card {
+  background: white;
+  padding: 18px;
+  border: 1px solid #d5e3f3;
+  border-radius: 12px;
+  margin: 18px 0;
+}
+
+.group-card h3 {
+  margin: 0 0 15px;
+  color: #0755a4;
+}
+
+@media (max-width: 800px) {
+  .student-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .students-page {
+    padding: 15px;
+  }
+}
