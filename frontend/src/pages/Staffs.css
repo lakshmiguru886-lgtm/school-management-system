@@ -1,0 +1,252 @@
+.staff-page,
+.staff-page * {
+  box-sizing: border-box;
+}
+
+.staff-page {
+  min-height: 100vh;
+  padding: 28px;
+  background: #f4f8ff;
+  color: #123b70;
+}
+
+.staff-page .staff-page-header,
+.staff-page .staff-directory-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  flex-wrap: wrap;
+}
+
+.staff-page .staff-page-header h1 {
+  margin: 0;
+  font-size: 28px;
+}
+
+.staff-page .staff-page-header p {
+  margin: 7px 0 0;
+  color: #71839b;
+}
+
+.staff-page .staff-export-btn {
+  padding: 11px 18px;
+  border: 1px solid #0755a4;
+  border-radius: 8px;
+  background: #fff;
+  color: #0755a4;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.staff-page .staff-export-btn:hover {
+  background: #edf5ff;
+}
+
+.staff-page .staff-section-title {
+  margin: 25px 0 16px;
+  font-size: 21px;
+}
+
+.staff-page .staff-overview {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.staff-page .staff-overview-card {
+  display: flex;
+  min-height: 136px;
+  align-items: center;
+  gap: 18px;
+  padding: 22px;
+  border-radius: 13px;
+  background: #e3f0ff;
+}
+
+.staff-page .staff-overview-icon {
+  display: grid;
+  width: 72px;
+  height: 72px;
+  flex: 0 0 72px;
+  place-items: center;
+  border-radius: 50%;
+  background: #c9e2ff;
+  font-size: 32px;
+}
+
+.staff-page .staff-overview-card h3 {
+  margin: 0;
+  color: #0755a4;
+  font-size: 29px;
+}
+
+.staff-page .staff-overview-card p {
+  margin: 5px 0 0;
+  color: #172f50;
+}
+
+.staff-page .staff-directory {
+  margin-top: 30px;
+}
+
+.staff-page .staff-directory-header {
+  margin-bottom: 14px;
+}
+
+.staff-page .staff-directory-header h2 {
+  margin: 0;
+  font-size: 21px;
+}
+
+.staff-page .staff-directory-header input {
+  width: min(100%, 300px);
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid #b7cde6;
+  border-radius: 8px;
+  background: #fff;
+  color: #172f50;
+  font: inherit;
+}
+
+.staff-page .staff-directory-header input:focus {
+  border-color: #0755a4;
+  outline: 2px solid #0755a4;
+  outline-offset: 1px;
+}
+
+.staff-page .staff-table-wrapper {
+  overflow-x: auto;
+  border: 1px solid #d5e3f3;
+  border-radius: 11px;
+  background: #fff;
+}
+
+.staff-page .staff-table {
+  width: 100%;
+  min-width: 850px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 13px;
+}
+
+.staff-page .staff-table th {
+  padding: 13px 10px;
+  background: #0755a4;
+  color: #fff;
+  font-size: 11px;
+  text-align: left;
+}
+
+.staff-page .staff-table td {
+  padding: 12px 10px;
+  border-bottom: 1px solid #dce6f2;
+  color: #34425d;
+  line-height: 1.5;
+  overflow-wrap: break-word;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.staff-page .staff-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.staff-page .staff-table tbody tr:hover {
+  background: #f0f7ff;
+}
+
+.staff-page .staff-table th:nth-child(1),
+.staff-page .staff-table td:nth-child(1) {
+  width: 8%;
+}
+
+.staff-page .staff-table th:nth-child(2),
+.staff-page .staff-table td:nth-child(2) {
+  width: 14%;
+}
+
+.staff-page .staff-table th:nth-child(3),
+.staff-page .staff-table td:nth-child(3) {
+  width: 21%;
+}
+
+.staff-page .staff-table th:nth-child(4),
+.staff-page .staff-table td:nth-child(4) {
+  width: 13%;
+}
+
+.staff-page .staff-table th:nth-child(5),
+.staff-page .staff-table td:nth-child(5) {
+  width: 19%;
+}
+
+.staff-page .staff-table th:nth-child(6),
+.staff-page .staff-table td:nth-child(6) {
+  width: 10%;
+}
+
+.staff-page .staff-table th:nth-child(7),
+.staff-page .staff-table td:nth-child(7) {
+  width: 15%;
+}
+
+.staff-page .staff-name {
+  color: #123b70 !important;
+  font-weight: 600;
+}
+
+.staff-page .tet-badge,
+.staff-page .appointment-badge {
+  display: inline-block;
+  padding: 4px 7px;
+  border-radius: 5px;
+  font-size: 11px;
+}
+
+.staff-page .tet-badge.failed {
+  background: #fff0f0;
+  color: #b84d4d;
+}
+
+.staff-page .appointment-badge.contract {
+  background: #fff5d9;
+  color: #8a6710;
+}
+
+.staff-page .appointment-badge.regular {
+  background: #e8f7ef;
+  color: #18794e;
+}
+
+.staff-page .no-staff {
+  padding: 30px !important;
+  color: #71839b !important;
+  text-align: center !important;
+}
+
+@media (max-width: 800px) {
+  .staff-page {
+    padding: 18px 15px;
+  }
+
+  .staff-page .staff-overview {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 440px) {
+  .staff-page .staff-overview-card {
+    min-height: 112px;
+    padding: 16px;
+  }
+
+  .staff-page .staff-overview-icon {
+    width: 60px;
+    height: 60px;
+    flex-basis: 60px;
+    font-size: 28px;
+  }
+}

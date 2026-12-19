@@ -9,7 +9,7 @@ import Login from './pages/Login';
 import Reports from './pages/Reports';
 import Schools from './pages/Schools';
 import Students from './pages/Students';
-import Teachers from './pages/Teachers';
+import Teachers from './pages/Staffs';
 import Timetable from './pages/Timetable';
 
 import './App.css';
