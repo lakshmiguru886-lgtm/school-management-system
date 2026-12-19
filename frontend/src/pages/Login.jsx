@@ -1,71 +1,98 @@
-import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
-import { login } from '../services/api';
-import './Login.css';
 
-function Login() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [message, setMessage] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const navigate = useNavigate();
+import React, { useState } from "react";
+import "./Login.css";
 
-  if (localStorage.getItem('token')) {
-    return <Navigate to="/dashboard" replace />;
-  }
+function Login({ onLogin }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
 
-  const handleLogin = async (event) => {
-    event.preventDefault();
-    setMessage('');
-    setIsSubmitting(true);
+  const handleSubmit = (e) => {
+    e.preventDefault();
 
-    try {
-      const data = await login(email, password);
-      localStorage.setItem('token', data.token);
-      localStorage.setItem('user', JSON.stringify(data.user));
-      navigate('/dashboard', { replace: true });
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Unable to log in. Please try again.');
-    } finally {
-      setIsSubmitting(false);
+    if (onLogin) {
+      onLogin(email, password);
     }
   };
 
   return (
-    <main className="login-page">
-      <section className="login-card">
-        <div className="login-brand-mark">S</div>
-        <p className="login-overline">SCHOOLFLOW ADMIN</p>
-        <h1>Welcome back</h1>
-        <p className="login-description">Sign in to manage your school workspace.</p>
-        <form className="login-form" onSubmit={handleLogin}>
-          <label htmlFor="email">Email address</label>
-          <input
-            autoComplete="email"
-            id="email"
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder="you@school.edu"
-            required
-            type="email"
-            value={email}
-          />
-          <label htmlFor="password">Password</label>
-          <input
-            autoComplete="current-password"
-            id="password"
-            onChange={(event) => setPassword(event.target.value)}
-            placeholder="Enter your password"
-            required
-            type="password"
-            value={password}
-          />
-          {message && <p className="login-error" role="alert">{message}</p>}
-          <button disabled={isSubmitting} type="submit">
-            {isSubmitting ? 'Signing in…' : 'Sign in'}
-          </button>
-        </form>
-      </section>
-    </main>
+    <div className="login-page">
+
+      {/* LEFT SIDE */}
+      <div className="login-left">
+
+        {/* COLLEGE BRAND */}
+        <div className="brand">
+          <div className="brand-logo">T</div>
+
+          <div className="brand-details">
+            <h3>TMHNU Schools</h3>
+            <p>Academic Planning</p>
+          </div>
+        </div>
+
+        <div className="login-image-container">
+  <div className="college-logo-box">
+    <img
+      src="/college-logo.webp"
+      alt="Nadar Saraswathi College"
+      className="login-side-image"
+    />
+  </div>
+</div>
+
+      </div> {/* LEFT SIDE CLOSED */}
+
+      {/* RIGHT SIDE */}
+      <div className="login-right">
+
+        <div className="login-form-container">
+
+          <h1>Sign in</h1>
+
+          <p className="login-subtitle">
+            Use the account created for you by management.
+          </p>
+
+          <form onSubmit={handleSubmit}>
+
+            {/* EMAIL */}
+            <div className="form-group">
+              <label htmlFor="email">Email</label>
+
+              <input
+                id="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </div>
+
+            {/* PASSWORD */}
+            <div className="form-group">
+              <label htmlFor="password">Password</label>
+
+              <input
+                id="password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </div>
+
+            {/* SIGN IN BUTTON */}
+            <button type="submit" className="login-button">
+              Sign in
+            </button>
+
+          </form>
+
+        </div>
+
+      </div>
+
+    </div>
   );
 }
 

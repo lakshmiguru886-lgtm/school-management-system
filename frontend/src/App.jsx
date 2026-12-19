@@ -1,4 +1,6 @@
+
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+
 import DashboardLayout from './layouts/DashboardLayout';
 import Academics from './pages/Academics';
 import Attendance from './pages/Attendance';
@@ -9,13 +11,19 @@ import Schools from './pages/Schools';
 import Students from './pages/Students';
 import Teachers from './pages/Teachers';
 import Timetable from './pages/Timetable';
+
 import './App.css';
 
 function App() {
   return (
     <BrowserRouter>
       <Routes>
+
+        {/* LOGIN PAGE */}
+        <Route path="/" element={<Navigate to="/login" replace />} />
         <Route path="/login" element={<Login />} />
+
+        {/* DASHBOARD PAGES */}
         <Route element={<DashboardLayout />}>
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/schools" element={<Schools />} />
@@ -26,8 +34,10 @@ function App() {
           <Route path="/attendance" element={<Attendance />} />
           <Route path="/reports" element={<Reports />} />
         </Route>
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+
+        {/* UNKNOWN URL */}
+        <Route path="*" element={<Navigate to="/login" replace />} />
+
       </Routes>
     </BrowserRouter>
   );
