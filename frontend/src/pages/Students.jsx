@@ -1,151 +1,109 @@
 
-import { useMemo, useRef, useState } from "react";
+import { useState } from "react";
 import * as XLSX from "xlsx";
 import "./Students.css";
 
-const STUDENTS_STORAGE_KEY = "tmhnu-student-records";
-
-// Normalize values
 const normalize = (value) =>
   String(value ?? "").trim().toLowerCase();
 
-// Safely convert Excel values into strings
-const getValue = (row, column) =>
-  String(row[column] ?? "").trim();
-
-// Generate unique student key
-const getStudentKey = (s) => {
-  if (s.studentId) return `ID:${normalize(s.studentId)}`;
-
-  if (s.emisNo && s.emisNo !== "***") {
-    return `EMIS:${normalize(s.emisNo)}`;
-  }
-
-  return `FALLBACK:${normalize(s.studentName)}|${normalize(
-    s.className
-  )}|${normalize(s.fatherMobile)}`;
+const numberValue = (value) => {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.max(0, number) : 0;
 };
 
-// Convert Excel row into student object
-const mapStudent = (row, index) => ({
-  studentId: getValue(row, "Student ID"),
-  emisNo: getValue(row, "EMIS No"),
-  studentName: getValue(row, "Name of the Student"),
-  className: getValue(row, "STD"),
-  sectionName: getValue(row, "Section"),
-  aadhaar: getValue(row, "Aadhar No"),
-  dob: getValue(row, "DOB"),
-  fatherName: getValue(row, "Father's Name"),
-  fatherMobile: getValue(row, "Mobile1"),
-  motherName: getValue(row, "Mother's Name"),
-  motherMobile: getValue(row, "Mobile 2"),
-  community: getValue(row, "Community"),
-  address: getValue(row, "Address"),
-  residence: getValue(row, "Dayscholar/Hostel"),
-  bloodGroup: getValue(row, "Blood Group"),
-  busStop: getValue(row, "Bus Stop"),
-  sibling: getValue(row, "Sibling Details"),
-  institution: getValue(row, "Institution Name"),
-  serialNo: index + 1,
+const getSectionName = (index) => {
+  let name = "";
+  let number = index + 1;
+
+  while (number > 0) {
+    number--;
+    name = String.fromCharCode(65 + (number % 26)) + name;
+    number = Math.floor(number / 26);
+  }
+
+  return name;
+};
+
+const prepareSections = (item) => {
+  const total = item.boys + item.girls;
+  const requiredSections = Math.ceil(total / 36);
+  const sections = [...new Set(item.sections || [])];
+
+  while (sections.length < requiredSections) {
+    const nextName = getSectionName(sections.length);
+    sections.push(nextName);
+  }
+
+  return {
+    ...item,
+    total,
+    sections,
+    sectionCount: sections.length,
+  };
+};
+
+const createSummary = (classes, schoolName = "") => ({
+  schoolName,
+  classes,
+  totalBoys: classes.reduce((sum, item) => sum + item.boys, 0),
+  totalGirls: classes.reduce((sum, item) => sum + item.girls, 0),
+  totalStudents: classes.reduce((sum, item) => sum + item.total, 0),
+  totalSections: classes.reduce(
+    (sum, item) => sum + item.sectionCount,
+    0
+  ),
 });
 
-const loadSavedStudents = () => {
+const loadSavedData = (key) => {
   try {
-    const savedStudents = window.localStorage.getItem(STUDENTS_STORAGE_KEY);
+    const saved = JSON.parse(localStorage.getItem(key));
 
-    if (!savedStudents) {
-      return { students: [], error: "" };
-    }
+    if (!saved || !Array.isArray(saved.classes)) return null;
 
-    const parsedStudents = JSON.parse(savedStudents);
+    const classes = saved.classes.map((item) =>
+      prepareSections({
+        ...item,
+        boys: numberValue(item.boys),
+        girls: numberValue(item.girls),
+        sections: item.sections || [],
+      })
+    );
 
-    if (!Array.isArray(parsedStudents)) {
-      throw new Error("Saved student data has an invalid format.");
-    }
-
-    return { students: parsedStudents, error: "" };
-  } catch (error) {
-    console.error("Could not load saved student records:", error);
-    return {
-      students: [],
-      error: "Could not load saved student records. Import the file again to restore them.",
-    };
+    return createSummary(classes, saved.schoolName || "");
+  } catch {
+    return null;
   }
 };
 
 export default function Students() {
-  const [initialStorage] = useState(loadSavedStudents);
-  const [students, setStudents] = useState(initialStorage.students);
-  const studentsRef = useRef(initialStorage.students);
-  const [selectedStudent, setSelectedStudent] = useState(null);
-  const [editMode, setEditMode] = useState(false);
-  const [formValues, setFormValues] = useState(null);
-  const [search, setSearch] = useState("");
-  const [classFilter, setClassFilter] = useState("All");
-  const [message, setMessage] = useState(initialStorage.error);
-  const [loading, setLoading] = useState(false);
+  const schoolId = new URLSearchParams(window.location.search)
+    .get("school_id");
 
-  const persistStudents = (updatedStudents) => {
-    studentsRef.current = updatedStudents;
-    setStudents(updatedStudents);
-    try {
-      window.localStorage.setItem(
-        STUDENTS_STORAGE_KEY,
-        JSON.stringify(updatedStudents)
-      );
-      return true;
-    } catch (error) {
-      console.error("Could not save student records:", error);
-      return false;
-    }
+  const storageKey = `school-${schoolId}-class-summary`;
+
+  const [data, setData] = useState(() => loadSavedData(storageKey));
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState("");
+
+  const [selectedClass, setSelectedClass] = useState("");
+  const [addBoys, setAddBoys] = useState("");
+  const [addGirls, setAddGirls] = useState("");
+
+  const saveData = (classes, schoolName) => {
+    const summary = createSummary(classes, schoolName);
+    localStorage.setItem(storageKey, JSON.stringify(summary));
+    setData(summary);
   };
 
-  // Get unique classes
-  const classes = useMemo(
-    () =>
-      [...new Set(students.map((s) => s.className).filter(Boolean))].sort(),
-    [students]
-  );
-
-  const sectionCount = useMemo(
-    () =>
-      new Set(
-        students
-          .map((student) => {
-            const className = normalize(student.className);
-            const sectionName = normalize(student.sectionName);
-
-            return sectionName
-              ? `${className}|${sectionName}`
-              : className;
-          })
-          .filter(Boolean)
-      ).size,
-    [students]
-  );
-
-  // Search and filter students
-  const filteredStudents = useMemo(() => {
-    return students.filter((s) => {
-      const q = search.trim().toLowerCase();
-
-      const matchesSearch =
-        s.studentName.toLowerCase().includes(q) ||
-        s.emisNo.toLowerCase().includes(q) ||
-        s.studentId.toLowerCase().includes(q);
-
-      const matchesClass =
-        classFilter === "All" || s.className === classFilter;
-
-      return matchesSearch && matchesClass;
-    });
-  }, [students, search, classFilter]);
-
-  // Excel import
+  // IMPORT EXCEL
   const handleExcelUpload = async (event) => {
     const file = event.target.files?.[0];
-
     if (!file) return;
+
+    if (!schoolId) {
+      setMessage("Please select a school first.");
+      return;
+    }
 
     setLoading(true);
     setMessage("");
@@ -158,65 +116,79 @@ export default function Students() {
         cellDates: false,
       });
 
-      // Find the correct sheet
-      const sheetName = workbook.SheetNames.find(
-        (name) => normalize(name) === "students details"
-      );
-
-      if (!sheetName) {
-        throw new Error(
-          `Students Details sheet not found. Available sheets: ${workbook.SheetNames.join(", ")}`
+      const findSheet = (name) => {
+        const actualName = workbook.SheetNames.find(
+          (sheet) => normalize(sheet) === normalize(name)
         );
+
+        return actualName ? workbook.Sheets[actualName] : null;
+      };
+
+      const studentsSheet = findSheet("Students");
+      const periodsSheet = findSheet("Subject Periods");
+
+      if (!studentsSheet) {
+        throw new Error("Students sheet not found in Excel.");
       }
 
-      const sheet = workbook.Sheets[sheetName];
-
-      // First row contains column headings.
-      // Do not skip the first row.
-      const rows = XLSX.utils.sheet_to_json(sheet, {
+      const studentRows = XLSX.utils.sheet_to_json(studentsSheet, {
         defval: "",
         raw: false,
       });
 
-      if (!rows.length) {
-        throw new Error("No student records found in Excel.");
+      const periodRows = periodsSheet
+        ? XLSX.utils.sheet_to_json(periodsSheet, {
+            defval: "",
+            raw: false,
+          })
+        : [];
+
+      const sectionMap = new Map();
+
+      periodRows.forEach((row) => {
+        const className = String(row["Class"] ?? "").trim();
+        const group = String(
+          row["Group (Class 11–12 only)"] ?? ""
+        ).trim();
+        const section = String(row["Section"] ?? "").trim();
+
+        if (!className || !section) return;
+
+        const key = `${normalize(className)}|${normalize(group)}`;
+
+        if (!sectionMap.has(key)) {
+          sectionMap.set(key, new Set());
+        }
+
+        sectionMap.get(key).add(section);
+      });
+
+      const classes = studentRows
+        .filter((row) => String(row["Class"] ?? "").trim())
+        .map((row) => {
+          const className = String(row["Class"]).trim();
+          const group = String(
+            row["Group (Class 11–12 only)"] ?? ""
+          ).trim();
+
+          const key = `${normalize(className)}|${normalize(group)}`;
+
+          return prepareSections({
+            className,
+            group,
+            boys: numberValue(row["Boys"]),
+            girls: numberValue(row["Girls"]),
+            sections: [...(sectionMap.get(key) || [])],
+          });
+        });
+
+      if (!classes.length) {
+        throw new Error("No class records found in Students sheet.");
       }
 
-      // Convert Excel rows
-      const imported = rows
-        .map((row, index) => mapStudent(row, index))
-        .filter((s) => s.studentName);
-
-      if (!imported.length) {
-        throw new Error(
-          "Student names not found. Please check your Excel column headings."
-        );
-      }
-
-      // Remove duplicate students in uploaded file
-      const unique = new Map();
-
-      imported.forEach((student) => {
-        unique.set(getStudentKey(student), student);
-      });
-
-      const cleanStudents = [...unique.values()];
-
-      // Merge with previously imported students
-      const merged = new Map();
-
-      studentsRef.current.forEach((student) => {
-        merged.set(getStudentKey(student), student);
-      });
-
-      cleanStudents.forEach((student) => {
-        merged.set(getStudentKey(student), student);
-      });
-
-      const saved = persistStudents([...merged.values()]);
-      setMessage(saved
-        ? `Successfully imported ${cleanStudents.length} student records!`
-        : "Records were imported, but could not be saved in this browser.");
+      saveData(classes, file.name);
+      setSelectedClass(classes[0].className);
+      setMessage("Excel imported successfully!");
     } catch (error) {
       console.error("Excel Import Error:", error);
       setMessage(error.message || "Excel import failed.");
@@ -226,362 +198,312 @@ export default function Students() {
     }
   };
 
-  const openStudentProfile = (student) => {
-    setSelectedStudent(student);
-    setEditMode(false);
-    setFormValues(null);
-  };
-
-  const closeStudentProfile = () => {
-    setSelectedStudent(null);
-    setEditMode(false);
-    setFormValues(null);
-  };
-
-  const startEditingStudent = () => {
-    setFormValues({ ...selectedStudent });
-    setEditMode(true);
-  };
-
-  const handleStudentFieldChange = (event) => {
-    const { name, value } = event.target;
-    setFormValues((previous) => ({ ...previous, [name]: value }));
-  };
-
-  const handleSaveStudent = (event) => {
+  // ADD STUDENTS
+  const handleAddStudents = (event) => {
     event.preventDefault();
 
-    const studentName = formValues.studentName.trim();
-    if (!studentName) {
-      setMessage("Student name is required.");
+    if (!data || !selectedClass) {
+      setMessage("Please select a class.");
       return;
     }
 
-    const originalKey = getStudentKey(selectedStudent);
-    const updatedStudent = { ...formValues, studentName };
-    const updatedStudents = studentsRef.current.map((student) =>
-      getStudentKey(student) === originalKey ? updatedStudent : student
+    const boys = numberValue(addBoys);
+    const girls = numberValue(addGirls);
+
+    if (boys === 0 && girls === 0) {
+      setMessage("Enter at least one Boys or Girls count.");
+      return;
+    }
+
+    const updatedClasses = data.classes.map((item) => {
+      if (item.className !== selectedClass) return item;
+
+      return prepareSections({
+        ...item,
+        boys: item.boys + boys,
+        girls: item.girls + girls,
+      });
+    });
+
+    saveData(updatedClasses, data.schoolName);
+
+    setAddBoys("");
+    setAddGirls("");
+    setMessage("Student counts added successfully!");
+  };
+
+  // EXPORT EXCEL
+  const handleExport = () => {
+    if (!data || !data.classes.length) {
+      setMessage("No student data available to export.");
+      return;
+    }
+
+    const exportRows = data.classes.map((item, index) => ({
+      "S.No": index + 1,
+      "Class": item.className,
+      "Group": item.group || "",
+      "Boys": item.boys,
+      "Girls": item.girls,
+      "Total Students": item.total,
+      "Sections": item.sections.join(", "),
+      "Section Count": item.sectionCount,
+    }));
+
+    exportRows.push({
+      "S.No": "",
+      "Class": "TOTAL",
+      "Group": "",
+      "Boys": data.totalBoys,
+      "Girls": data.totalGirls,
+      "Total Students": data.totalStudents,
+      "Sections": "",
+      "Section Count": data.totalSections,
+    });
+
+    const worksheet = XLSX.utils.json_to_sheet(exportRows);
+    const workbook = XLSX.utils.book_new();
+
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Students");
+
+    const safeName = `School_${schoolId}_Students.xlsx`;
+
+    XLSX.writeFile(workbook, safeName);
+    setMessage("Excel exported successfully!");
+  };
+
+  // DELETE IMPORTED DATA
+  const handleDelete = () => {
+    if (!data) {
+      setMessage("No imported data available to delete.");
+      return;
+    }
+
+    const confirmed = window.confirm(
+      "Are you sure you want to delete all imported student data for this school? This cannot be undone."
     );
 
-    const saved = persistStudents(updatedStudents);
-    setSelectedStudent(updatedStudent);
-    setEditMode(false);
-    setMessage(saved
-      ? "Student details updated and saved."
-      : "Student details updated, but could not be saved in this browser.");
+    if (!confirmed) return;
+
+    localStorage.removeItem(storageKey);
+
+    setData(null);
+    setSelectedClass("");
+    setAddBoys("");
+    setAddGirls("");
+    setMessage("Imported student data deleted successfully.");
   };
+
+  if (!schoolId) {
+    return (
+      <div className="students-page">
+        <h2>Please select a school first.</h2>
+      </div>
+    );
+  }
+
+  const classes = data?.classes || [];
 
   return (
     <div className="students-page">
-      {/* Header */}
+
       <header className="students-header">
         <div>
-          <h1>Students</h1>
-          <p>Home / Students</p>
+          <h1>Students Overview</h1>
+          <p>Home / Students / School ID: {schoolId}</p>
         </div>
 
-        <label className="excel-upload-btn">
-          <span aria-hidden="true">📊</span>
-          {loading ? "Importing..." : "Import Excel"}
+        <div className="student-header-actions">
 
-          <input
-            type="file"
-            accept=".xlsx,.xls"
-            onChange={handleExcelUpload}
-            disabled={loading}
-            hidden
-          />
-        </label>
+          <label className="excel-upload-btn">
+            📊 {loading ? "Importing..." : "Import Excel"}
+            <input
+              type="file"
+              accept=".xlsx,.xls"
+              hidden
+              disabled={loading}
+              onChange={handleExcelUpload}
+            />
+          </label>
+
+          <button
+            type="button"
+            className="export-excel-btn"
+            onClick={handleExport}
+            disabled={!data}
+          >
+            📥 Export Excel
+          </button>
+
+          <button
+            type="button"
+            className="delete-data-btn"
+            onClick={handleDelete}
+            disabled={!data}
+          >
+            🗑 Delete Data
+          </button>
+
+        </div>
       </header>
 
-      {/* Import message */}
       {message && (
-        <div className="import-message">
-          {message}
-        </div>
+        <div className="import-message">{message}</div>
       )}
 
-      {/* Statistics */}
-      <h2 className="students-section-title">Students Overview</h2>
+      <h2 className="students-section-title">
+        Students Summary
+      </h2>
+
       <div className="student-stats">
-        <div className="student-stat-card">
-          <span className="student-stat-icon" aria-hidden="true">👨‍🎓</span>
-          <div>
-            <h3>{students.length}</h3>
-            <p>Total Students</p>
-          </div>
-        </div>
-
-        <div className="student-stat-card">
-          <span className="student-stat-icon" aria-hidden="true">🏫</span>
-          <div>
-            <h3>{classes.length}</h3>
-            <p>Total Classes</p>
-          </div>
-        </div>
-
-        <div className="student-stat-card">
-          <span className="student-stat-icon" aria-hidden="true">🏢</span>
-          <div>
-            <h3>{sectionCount}</h3>
-            <p>Total Sections</p>
-          </div>
-        </div>
+        <Stat title="Total Students" value={data?.totalStudents ?? 0} />
+        <Stat title="Total Classes" value={classes.length} />
+        <Stat title="Total Sections" value={data?.totalSections ?? 0} />
+        <Stat title="Total Boys" value={data?.totalBoys ?? 0} />
+        <Stat title="Total Girls" value={data?.totalGirls ?? 0} />
       </div>
 
-      {/* Student directory */}
       <div className="student-directory">
         <div className="directory-header">
           <div>
-            <h3>Student Directory</h3>
-            <p>Click any student to view full information</p>
+            <h3>➕ Add Students</h3>
+            <p>Add additional Boys and Girls counts to a class.</p>
           </div>
         </div>
 
-        {/* Search and class filter */}
-        <div className="student-filters">
-          <input
-            type="text"
-            placeholder="Search name, EMIS or Student ID..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-
+        <form
+          onSubmit={handleAddStudents}
+          className="student-filters"
+        >
           <select
-            value={classFilter}
-            onChange={(e) => setClassFilter(e.target.value)}
+            value={selectedClass}
+            onChange={(e) => setSelectedClass(e.target.value)}
+            disabled={!classes.length}
+            required
           >
-            <option value="All">All Classes</option>
+            <option value="">Select Class</option>
 
-            {classes.map((cls) => (
-              <option key={cls} value={cls}>
-                {cls}
+            {classes.map((item, index) => (
+              <option
+                key={`${item.className}-${item.group}-${index}`}
+                value={item.className}
+              >
+                {item.className} {item.group ? `- ${item.group}` : ""}
               </option>
             ))}
           </select>
+
+          <input
+            type="number"
+            min="0"
+            placeholder="Add Boys"
+            value={addBoys}
+            onChange={(e) => setAddBoys(e.target.value)}
+          />
+
+          <input
+            type="number"
+            min="0"
+            placeholder="Add Girls"
+            value={addGirls}
+            onChange={(e) => setAddGirls(e.target.value)}
+          />
+
+          <button type="submit" disabled={!classes.length}>
+            Add Students
+          </button>
+        </form>
+      </div>
+
+      <div className="student-directory">
+        <div className="directory-header">
+          <div>
+            <h3>Class-wise Students</h3>
+            <p>
+              {data
+                ? `Imported from ${data.schoolName}`
+                : "Import your school's Excel file to view class details."}
+            </p>
+          </div>
         </div>
 
-        {/* Student table */}
         <div className="students-table-wrapper">
           <table className="students-table">
             <thead>
               <tr>
                 <th>S.No</th>
-                <th>Student Name</th>
-                <th>Student ID</th>
-                <th>EMIS Number</th>
                 <th>Class</th>
-                <th>Father Name</th>
-                <th>Mobile</th>
+                <th>Group</th>
+                <th>Boys</th>
+                <th>Girls</th>
+                <th>Total</th>
+                <th>Sections</th>
+                <th>Section Count</th>
               </tr>
             </thead>
 
             <tbody>
-              {filteredStudents.map((student, index) => (
-                <tr
-                  key={getStudentKey(student)}
-                  onClick={() => openStudentProfile(student)}
-                  className="student-row"
-                >
-                  <td>{index + 1}</td>
-
-                  <td className="student-name">
-                    {student.studentName}
-                  </td>
-
-                  <td>{student.studentId || "—"}</td>
-                  <td>{student.emisNo || "—"}</td>
-
-                  <td>
-                    <span className="class-badge">
-                      {student.className || "—"}
-                    </span>
-                  </td>
-
-                  <td>{student.fatherName || "—"}</td>
-                  <td>{student.fatherMobile || "—"}</td>
-                </tr>
-              ))}
-
-              {!filteredStudents.length && (
+              {classes.length ? (
+                classes.map((item, index) => (
+                  <tr key={`${item.className}-${item.group}-${index}`}>
+                    <td>{index + 1}</td>
+                    <td>{item.className}</td>
+                    <td>{item.group || "—"}</td>
+                    <td>{item.boys}</td>
+                    <td>{item.girls}</td>
+                    <td><strong>{item.total}</strong></td>
+                    <td>{item.sections.join(", ") || "—"}</td>
+                    <td>{item.sectionCount}</td>
+                  </tr>
+                ))
+              ) : (
                 <tr>
-                  <td colSpan="7" className="empty-students">
-                    No students found. Please import Excel.
+                  <td colSpan="8" className="empty-students">
+                    No Excel data yet. Import an Excel file to display
+                    class-wise student details.
                   </td>
                 </tr>
               )}
             </tbody>
+
+            {classes.length > 0 && (
+              <tfoot>
+                <tr>
+                  <th colSpan="3">Total</th>
+                  <th>{data.totalBoys}</th>
+                  <th>{data.totalGirls}</th>
+                  <th>{data.totalStudents}</th>
+                  <th>—</th>
+                  <th>{data.totalSections}</th>
+                </tr>
+              </tfoot>
+            )}
           </table>
         </div>
-
-        <p className="student-count">
-          Showing {filteredStudents.length} of {students.length} students
-        </p>
       </div>
 
-      {/* Student profile modal */}
-      {selectedStudent && (
-        <div
-          className="student-modal-overlay"
-          onClick={closeStudentProfile}
-        >
-          <div
-            className="student-modal"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="modal-header">
-              <div>
-                <h2>{editMode ? "Edit Student Details" : "Student Profile"}</h2>
-                <p>{editMode ? "Update the student information below" : "Complete student information"}</p>
-              </div>
-
-              <button
-                type="button"
-                className="modal-close"
-                onClick={closeStudentProfile}
-                aria-label="Close student profile"
-              >
-                ×
-              </button>
-            </div>
-
-            {editMode ? (
-              <form className="student-edit-form" onSubmit={handleSaveStudent}>
-                <div className="profile-section">
-                  <h3>Student Information</h3>
-                  <div className="profile-grid">
-                    <StudentEditField label="Student Name" name="studentName" value={formValues.studentName} onChange={handleStudentFieldChange} required />
-                    <StudentEditField label="Student ID" name="studentId" value={formValues.studentId} onChange={handleStudentFieldChange} />
-                    <StudentEditField label="EMIS Number" name="emisNo" value={formValues.emisNo} onChange={handleStudentFieldChange} />
-                    <StudentEditField label="Class" name="className" value={formValues.className} onChange={handleStudentFieldChange} />
-                    <StudentEditField label="Section" name="sectionName" value={formValues.sectionName} onChange={handleStudentFieldChange} />
-                    <StudentEditField label="Date of Birth" name="dob" value={formValues.dob} onChange={handleStudentFieldChange} />
-                    <StudentEditField label="Aadhaar Number" name="aadhaar" value={formValues.aadhaar} onChange={handleStudentFieldChange} />
-                    <StudentEditField label="Community" name="community" value={formValues.community} onChange={handleStudentFieldChange} />
-                    <StudentEditField label="Blood Group" name="bloodGroup" value={formValues.bloodGroup} onChange={handleStudentFieldChange} />
-                    <StudentEditField label="Residence" name="residence" value={formValues.residence} onChange={handleStudentFieldChange} />
-                  </div>
-                </div>
-
-                <div className="profile-section">
-                  <h3>Parent Information</h3>
-                  <div className="profile-grid">
-                    <StudentEditField label="Father Name" name="fatherName" value={formValues.fatherName} onChange={handleStudentFieldChange} />
-                    <StudentEditField label="Father Mobile" name="fatherMobile" value={formValues.fatherMobile} onChange={handleStudentFieldChange} />
-                    <StudentEditField label="Mother Name" name="motherName" value={formValues.motherName} onChange={handleStudentFieldChange} />
-                    <StudentEditField label="Mother Mobile" name="motherMobile" value={formValues.motherMobile} onChange={handleStudentFieldChange} />
-                  </div>
-                </div>
-
-                <div className="profile-section">
-                  <h3>Other Information</h3>
-                  <div className="profile-grid">
-                    <StudentEditField label="Bus Stop" name="busStop" value={formValues.busStop} onChange={handleStudentFieldChange} />
-                    <StudentEditField label="Sibling Details" name="sibling" value={formValues.sibling} onChange={handleStudentFieldChange} />
-                    <StudentEditField label="Previous Institution" name="institution" value={formValues.institution} onChange={handleStudentFieldChange} />
-                    <StudentEditField label="Address" name="address" value={formValues.address} onChange={handleStudentFieldChange} multiline />
-                  </div>
-                </div>
-
-                <div className="modal-footer">
-                  <button type="button" className="modal-cancel" onClick={() => setEditMode(false)}>
-                    Cancel
-                  </button>
-                  <button type="submit">Save Changes</button>
-                </div>
-              </form>
-            ) : (
-              <>
-                <div className="profile-heading">
-                  <div className="profile-avatar">👨‍🎓</div>
-
-                  <div>
-                    <h2>{selectedStudent.studentName}</h2>
-                    <p>
-                      {selectedStudent.studentId || "No Student ID"}
-                      {" · "}
-                      {selectedStudent.emisNo || "No EMIS"}
-                    </p>
-                    <span className="class-badge">
-                      {selectedStudent.className}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="profile-section">
-                  <h3>Personal Information</h3>
-                  <div className="profile-grid">
-                    <ProfileField label="Date of Birth" value={selectedStudent.dob} />
-                    <ProfileField label="Aadhaar Number" value={selectedStudent.aadhaar} />
-                    <ProfileField label="Community" value={selectedStudent.community} />
-                    <ProfileField label="Blood Group" value={selectedStudent.bloodGroup} />
-                    <ProfileField label="Residence" value={selectedStudent.residence} />
-                    <ProfileField label="Class" value={selectedStudent.className} />
-                    <ProfileField label="Section" value={selectedStudent.sectionName} />
-                  </div>
-                </div>
-
-                <div className="profile-section">
-                  <h3>Parent Information</h3>
-                  <div className="profile-grid">
-                    <ProfileField label="Father Name" value={selectedStudent.fatherName} />
-                    <ProfileField label="Father Mobile" value={selectedStudent.fatherMobile} />
-                    <ProfileField label="Mother Name" value={selectedStudent.motherName} />
-                    <ProfileField label="Mother Mobile" value={selectedStudent.motherMobile} />
-                  </div>
-                </div>
-
-                <div className="profile-section">
-                  <h3>Other Information</h3>
-                  <div className="profile-grid">
-                    <ProfileField label="Bus Stop" value={selectedStudent.busStop} />
-                    <ProfileField label="Sibling Details" value={selectedStudent.sibling} />
-                    <ProfileField label="Previous Institution" value={selectedStudent.institution} />
-                    <ProfileField label="EMIS Number" value={selectedStudent.emisNo} />
-                  </div>
-                  <ProfileField label="Address" value={selectedStudent.address} />
-                </div>
-
-                <div className="modal-footer">
-                  <button type="button" className="modal-edit" onClick={startEditingStudent}>
-                    Edit Details
-                  </button>
-                  <button type="button" onClick={closeStudentProfile}>
-                    Close Profile
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
+      {!data && (
+        <div className="student-directory">
+          <h3>Welcome to Student Management</h3>
+          <p>
+            Upload the school Excel workbook to automatically calculate
+            student counts, classes and sections.
+          </p>
+          <p>Each section is planned for a maximum of 36 students.</p>
         </div>
       )}
+
     </div>
   );
 }
 
-// Reusable profile field
-function ProfileField({ label, value }) {
+function Stat({ title, value }) {
   return (
-    <div className="profile-field">
-      <span>{label}</span>
-      <strong>{value || "Not Available"}</strong>
+    <div className="student-stat-card">
+      <div>
+        <h3>{value}</h3>
+        <p>{title}</p>
+      </div>
     </div>
-  );
-}
-
-function StudentEditField({ label, name, value, onChange, required, multiline }) {
-  const inputProps = {
-    id: `student-${name}`,
-    name,
-    value: value ?? "",
-    onChange,
-    required,
-  };
-
-  return (
-    <label className={`student-edit-field${multiline ? " wide" : ""}`} htmlFor={inputProps.id}>
-      <span>{label}</span>
-      {multiline ? <textarea {...inputProps} rows="3" /> : <input {...inputProps} />}
-    </label>
   );
 }

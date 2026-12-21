@@ -1,15 +1,20 @@
 
-import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useNavigate
+} from 'react-router-dom';
 
 import DashboardLayout from './layouts/DashboardLayout';
-import Academics from './pages/Academics';
-import Attendance from './pages/Attendance';
+
 import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
-import Reports from './pages/Reports';
 import Schools from './pages/Schools';
 import Students from './pages/Students';
-import Teachers from './pages/Staffs';
+import Staffs from './pages/Staffs';
+import Subjects from './pages/Subjects';
 import Timetable from './pages/Timetable';
 
 import './App.css';
@@ -19,11 +24,16 @@ function AppRoutes() {
 
   const handleLogin = async (email, password) => {
     try {
-      const response = await fetch('http://localhost:5000/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password })
-      });
+      const response = await fetch(
+        'http://localhost:5000/api/auth/login',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ email, password })
+        }
+      );
 
       const data = await response.json();
 
@@ -45,20 +55,22 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<Navigate to="/login" replace />} />
-      <Route path="/login" element={<Login onLogin={handleLogin} />} />
+
+      <Route
+        path="/login"
+        element={<Login onLogin={handleLogin} />}
+      />
 
       <Route element={<DashboardLayout />}>
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/schools" element={<Schools />} />
         <Route path="/students" element={<Students />} />
-        <Route path="/teachers" element={<Teachers />} />
-        <Route path="/academics" element={<Academics />} />
+        <Route path="/staffs" element={<Staffs />} />
+        <Route path="/subjects" element={<Subjects />} />
         <Route path="/timetable" element={<Timetable />} />
-        <Route path="/attendance" element={<Attendance />} />
-        <Route path="/reports" element={<Reports />} />
       </Route>
 
-      <Route path="*" element={<Navigate to="/login" replace />} />
+      <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
   );
 }

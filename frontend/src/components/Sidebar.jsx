@@ -1,38 +1,98 @@
-import { NavLink } from 'react-router-dom';
-import './Sidebar.css';
 
-const links = [
-  { to: '/dashboard', label: 'Dashboard', icon: '⌂' },
-  { to: '/schools', label: 'Schools', icon: '▦' },
-  { to: '/students', label: 'Students', icon: '♙' },
-  { to: '/teachers', label: 'Teachers', icon: '♧' },
-  { to: '/academics', label: 'Academics', icon: '▤' },
-  { to: '/timetable', label: 'Timetable', icon: '◷' },
-  { to: '/attendance', label: 'Attendance', icon: '✓' },
-  { to: '/reports', label: 'Reports', icon: '▥' },
-];
+import { NavLink, useLocation } from "react-router-dom";
+import "./Sidebar.css";
 
 function Sidebar() {
+  const location = useLocation();
+
+  const user = JSON.parse(localStorage.getItem("user") || "{}");
+
+  const isSecretary = user.role === "secretary";
+
+  // Check whether user is inside a school module
+  const schoolPaths = [
+    "/students",
+    "/staffs",
+    "/subjects",
+    "/timetable",
+    "/school-profile",
+    "/add-logins"
+  ];
+
+  const isInsideSchool =
+    schoolPaths.some((path) =>
+      location.pathname.startsWith(path)
+    ) ||
+    (
+      Boolean(
+        localStorage.getItem("activeSchoolId") ||
+        localStorage.getItem("selectedSchoolId")
+      ) &&
+      location.pathname === "/dashboard"
+    );
+
+  const secretaryLinks = [
+    { to: "/dashboard", label: "Dashboard", icon: "⌂" },
+    { to: "/schools", label: "All Schools", icon: "▦" }
+  ];
+
+  const schoolLinks = [
+    ...(isSecretary
+      ? [{ to: "/schools", label: "All Schools", icon: "▦" }]
+      : []),
+
+    { to: "/dashboard", label: "Dashboard", icon: "⌂" },
+    { to: "/students", label: "Students", icon: "♙" },
+    { to: "/staffs", label: "Staffing", icon: "♧" },
+    { to: "/subjects", label: "Subjects", icon: "▤" },
+    { to: "/timetable", label: "Timetable", icon: "◷" },
+    { to: "/school-profile", label: "School Profile", icon: "⌂" },
+    { to: "/add-logins", label: "Add Logins", icon: "♙" }
+  ];
+
+  const links =
+    isSecretary && !isInsideSchool
+      ? secretaryLinks
+      : schoolLinks;
+
   return (
     <aside className="sidebar">
+
       <NavLink className="sidebar-brand" to="/dashboard">
         <span className="brand-mark">S</span>
-        <span>School<span className="brand-light">Flow</span></span>
+        <span>
+          School<span className="brand-light">Flow</span>
+        </span>
       </NavLink>
-      <p className="sidebar-caption">WORKSPACE</p>
+
+      <p className="sidebar-caption">
+        {isSecretary && !isInsideSchool
+          ? "SECRETARY WORKSPACE"
+          : "SCHOOL WORKSPACE"}
+      </p>
+
       <nav className="sidebar-nav" aria-label="Main navigation">
         {links.map(({ to, label, icon }) => (
           <NavLink
             key={to}
             to={to}
-            className={({ isActive }) => `sidebar-link${isActive ? ' active' : ''}`}
+            end
+            className={({ isActive }) =>
+              `sidebar-link${isActive ? " active" : ""}`
+            }
           >
-            <span className="sidebar-icon" aria-hidden="true">{icon}</span>
-            {label}
+            <span className="sidebar-icon" aria-hidden="true">
+              {icon}
+            </span>
+            <span>{label}</span>
           </NavLink>
         ))}
       </nav>
-      <div className="sidebar-footer">School management made simple</div>
+
+      <div className="sidebar-footer">
+        School management made simple
+      </div>
+
     </aside>
   );
 }

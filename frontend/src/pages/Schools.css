@@ -1,1 +1,134 @@
 /* Schools page styles are shared through DashboardLayout.css. */
+
+.dashboard-container {
+  padding: 28px;
+  width: 100%;
+  box-sizing: border-box;
+  background: #f8f7fb;
+  min-height: 100vh;
+}
+
+.dashboard-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 25px;
+}
+
+.dashboard-header h1 {
+  font-size: 26px;
+  color: #30243b;
+  margin: 0 0 8px;
+}
+
+.dashboard-header p {
+  color: #888;
+  font-size: 14px;
+  margin: 0;
+}
+
+.dashboard-panel {
+  background: #fff;
+  padding: 25px;
+  border-radius: 12px;
+  border: 1px solid #eee8f3;
+  box-shadow: 0 3px 12px rgba(50, 30, 70, 0.04);
+  margin-bottom: 22px;
+}
+
+.dashboard-panel h3 {
+  color: #392449;
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0 0 20px;
+}
+
+.school-form {
+  display: flex;
+  gap: 14px;
+  max-width: 650px;
+}
+
+.school-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 13px 15px;
+  border: 1px solid #ded6e5;
+  border-radius: 8px;
+  outline: none;
+  font-size: 14px;
+}
+
+.school-form input:focus {
+  border-color: #7800a8;
+  box-shadow: 0 0 0 3px rgba(120, 0, 168, 0.08);
+}
+
+.school-form button,
+.school-card button {
+  background: #72069a;
+  color: white;
+  border: none;
+  padding: 12px 20px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.school-form button:hover,
+.school-card button:hover {
+  background: #560075;
+}
+
+.school-form button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.schools-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 20px;
+}
+
+.school-card {
+  padding: 23px;
+  border: 1px solid #e9e1ef;
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.school-card:hover {
+  border-color: #8a35a7;
+  transform: translateY(-3px);
+  box-shadow: 0 6px 18px rgba(80, 30, 100, 0.09);
+}
+
+.school-card h3 {
+  margin: 0 0 10px;
+  color: #392449;
+  font-size: 17px;
+}
+
+.school-card p {
+  color: #888;
+  font-size: 13px;
+  margin-bottom: 18px;
+}
+
+@media (max-width: 600px) {
+  .dashboard-container {
+    padding: 15px;
+  }
+
+  .school-form {
+    flex-direction: column;
+  }
+
+  .school-form button {
+    width: 100%;
+  }
+}

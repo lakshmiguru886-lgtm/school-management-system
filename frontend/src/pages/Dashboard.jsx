@@ -1,150 +1,158 @@
 
-import React from "react";
-import { NavLink } from "react-router-dom";
-import "./Dashboard.css";
-
-const schools = [
-  {
-    name: "TMNHU School – Vadapudupatti",
-    students: 482,
-    staff: 72,
-    sections: 16,
-  },
-  {
-    name: "TMNHU Higher Secondary School",
-    students: 396,
-    staff: 68,
-    sections: 14,
-  },
-  {
-    name: "TMNHU Matriculation School",
-    students: 362,
-    staff: 46,
-    sections: 18,
-  },
-];
-
-const quickActions = [
-  {
-    icon: "M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 2c-2.7 0-7 1.4-7 4v2h14v-2c0-2.6-4.3-4-7-4Zm8 0c-.4 0-.8 0-1.2.1 1.4.9 2.2 2.2 2.2 3.9v2h6v-2c0-2.6-4.3-4-7-4Z",
-    title: "Add",
-    subtitle: "Students",
-    color: "purple",
-    to: "/students",
-  },
-  {
-    icon: "M15 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM7 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-2.7 0-7 1.3-7 4v2h14v-2c0-2.7-4.3-4-7-4Zm8 .1c-.4 0-.8 0-1.1.1 1.3.8 2.1 2.1 2.1 3.8v2h6v-2c0-2.7-4.3-3.9-7-3.9Zm5-8V3h-2v3h-3v2h3v3h2V8h3V6z",
-    title: "Add",
-    subtitle: "Staff",
-    color: "blue",
-    to: "/teachers",
-  },
-  {
-    icon: "M19 4h-1V2h-2v2H8V2H6v2H5C3.9 4 3 4.9 3 6v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2Zm0 16H5V9h14v11ZM7 11h3v3H7v-3Zm5 0h3v3h-3v-3Zm5 0h1v3h-1v-3ZM7 16h3v3H7v-3Zm5 0h3v3h-3v-3Zm5 0h1v3h-1v-3Z",
-    title: "Upload",
-    subtitle: "Timetable",
-    color: "green",
-    to: "/timetable",
-  },
-  {
-    icon: "m12 2 10 5.5-10 5.5L2 7.5 12 2Zm-8 9.2 8 4.4 8-4.4 2 1.1-10 5.5-10-5.5 2-1.1Zm0 5 8 4.4 8-4.4 2 1.1-10 5.5-10-5.5 2-1.1Z",
-    title: "Assign",
-    subtitle: "Classes",
-    color: "orange",
-    to: "/academics",
-  },
-  {
-    icon: "M6 2h8l6 6v4h-2V9h-5V4H6v16h6v2H6c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2Zm9 18.6 5.6-5.6-1.6-1.6-5.6 5.6V21h2v-.4ZM14 4v3h3l-3-3Zm6.3 8.7 1 1a1 1 0 0 1 0 1.4l-.8.8-2.4-2.4.8-.8a1 1 0 0 1 1.4 0Z",
-    title: "Update",
-    subtitle: "School Profile",
-    color: "purple",
-    to: "/schools",
-  },
-  {
-    icon: "M3 3h3v18H3V3Zm5 8h4v10H8V11Zm6-5h4v15h-4V6Zm6-3h3v18h-3V3Z",
-    title: "View",
-    subtitle: "Reports",
-    color: "blue",
-    to: "/reports",
-  },
-];
+import React, { useEffect, useState } from 'react';
+import { NavLink, useNavigate } from 'react-router-dom';
+import './Dashboard.css';
 
 function Dashboard() {
+  const [schools, setSchools] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const navigate = useNavigate();
+
+  const user = JSON.parse(localStorage.getItem('user') || '{}');
+  const isSecretary = user.role === 'secretary';
+
+  useEffect(() => {
+    if (!isSecretary) {
+      setLoading(false);
+      return;
+    }
+
+    const fetchSchools = async () => {
+      try {
+        const response = await fetch(
+          'http://localhost:5000/api/schools/all',
+          {
+            headers: {
+              Authorization: `Bearer ${localStorage.getItem('token')}`
+            }
+          }
+        );
+
+        const data = await response.json();
+
+        if (response.ok) {
+          setSchools(Array.isArray(data) ? data : []);
+        } else {
+          alert(data.message || 'Unable to load schools');
+        }
+      } catch (error) {
+        console.error('School loading error:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchSchools();
+  }, [isSecretary]);
+
+  const summary = [
+    { title: 'Total Schools', value: schools.length, icon: '🏫', color: 'purple' },
+    { title: 'Total Students', value: '--', icon: '🎓', color: 'blue' },
+    { title: 'Total Staff', value: '--', icon: '👨‍🏫', color: 'orange' },
+    { title: 'Total Sections', value: '--', icon: '🏢', color: 'green' }
+  ];
+
+  if (!isSecretary) {
+    return (
+      <div className="dashboard-container">
+        <header className="dashboard-header">
+          <div>
+            <h1>School Dashboard</h1>
+            <p>Home / Dashboard</p>
+          </div>
+        </header>
+
+        <section className="dashboard-welcome">
+          <h2>Welcome, {user.name || 'User'}!</h2>
+          <p>Your school dashboard is ready.</p>
+        </section>
+
+        <div className="summary-grid">
+          {summary.slice(1).map((item) => (
+            <div className="summary-card" key={item.title}>
+              <div className={`summary-icon ${item.color}`}>
+                {item.icon}
+              </div>
+              <div>
+                <p>{item.title}</p>
+                <h2>--</h2>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="dashboard-container">
+
       <header className="dashboard-header">
         <div>
-          <h1>Dashboard</h1>
+          <h1>Secretary Dashboard</h1>
           <p>Home / Dashboard</p>
         </div>
         <span className="dashboard-header-badge">
-          <span aria-hidden="true"></span>
-          School administration
+          All Schools Management
         </span>
       </header>
 
-      {/* TOP SUMMARY CARDS */}
+      <section className="dashboard-welcome">
+        <div>
+          <h2>Welcome, {user.name || 'Secretary'}!</h2>
+          <p>Here's an overview of all registered schools.</p>
+        </div>
+        <button onClick={() => navigate('/schools')}>
+          + Add New School
+        </button>
+      </section>
+
       <div className="summary-grid">
-        <div className="summary-card">
-          <div className="summary-icon purple">🏫</div>
-          <div>
-            <p>Total Schools</p>
-            <h2>3</h2>
+        {summary.map((item) => (
+          <div className="summary-card" key={item.title}>
+            <div className={`summary-icon ${item.color}`}>
+              {item.icon}
+            </div>
+            <div>
+              <p>{item.title}</p>
+              <h2>{item.value}</h2>
+            </div>
           </div>
-        </div>
-
-        <div className="summary-card">
-          <div className="summary-icon blue">🎓</div>
-          <div>
-            <p>Total Students</p>
-            <h2>1,240</h2>
-          </div>
-        </div>
-
-        <div className="summary-card">
-          <div className="summary-icon violet">👨‍🏫</div>
-          <div>
-            <p>Total Staff</p>
-            <h2>186</h2>
-          </div>
-        </div>
-
-        <div className="summary-card">
-          <div className="summary-icon green">🏢</div>
-          <div>
-            <p>Total Sections</p>
-            <h2>48</h2>
-          </div>
-        </div>
+        ))}
       </div>
 
-      {/* SCHOOLS OVERVIEW + QUICK ACTIONS */}
-      <div className="dashboard-middle">
-
-        {/* SCHOOLS OVERVIEW */}
-        <section className="dashboard-panel schools-panel">
-          <div className="panel-header">
-            <h3><span>🏫</span> Schools Overview</h3>
-            <button className="view-schools-btn">
-              View All Schools →
-            </button>
+      <section className="dashboard-panel schools-panel">
+        <div className="panel-header">
+          <div>
+            <h3>🏫 All Schools</h3>
+            <p>Manage and view registered schools</p>
           </div>
 
-          <div className="school-list">
-            {schools.map((school, index) => (
-              <div className="school-row" key={index}>
+          <NavLink to="/schools" className="view-schools-btn">
+            View All Schools →
+          </NavLink>
+        </div>
 
+        {loading ? (
+          <div className="empty-message">Loading schools...</div>
+        ) : schools.length === 0 ? (
+          <div className="empty-message">
+            <div className="empty-icon">🏫</div>
+            <h3>No Schools Added Yet</h3>
+            <p>Add your first school to get started.</p>
+            <NavLink to="/schools" className="view-schools-btn">
+              + Add School
+            </NavLink>
+          </div>
+        ) : (
+          <div className="school-list">
+            {schools.map((school) => (
+              <div className="school-row" key={school.school_id}>
                 <div className="school-icon">🏫</div>
 
                 <div className="school-details">
-                  <h4>{school.name}</h4>
-                  <p>
-                    Students: {school.students}
-                    <span>|</span>
-                    Staff: {school.staff}
-                    <span>|</span>
-                    Sections: {school.sections}
-                  </p>
+                  <h4>{school.school_name}</h4>
+                  <p>School ID: {school.school_id}</p>
                 </div>
 
                 <div className="school-status">
@@ -152,131 +160,18 @@ function Dashboard() {
                   Active
                 </div>
 
-                <button className="manage-btn">
+                <button
+                  className="manage-btn"
+                  onClick={() =>
+                    navigate(`/students?school_id=${school.school_id}`)
+                  }
+                >
                   Manage →
                 </button>
-
               </div>
             ))}
           </div>
-        </section>
-
-        {/* QUICK ACTIONS */}
-        <section className="dashboard-panel quick-panel">
-          <div className="panel-header">
-            <h3><span>⚡</span> Quick Actions</h3>
-          </div>
-
-          <div className="quick-actions-grid">
-            {quickActions.map((action) => (
-              <NavLink
-                className={`action-card ${action.color}`}
-                key={action.to}
-                to={action.to}
-                end
-                aria-label={`${action.title} ${action.subtitle}`}
-              >
-                <span className="action-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" focusable="false">
-                    <path d={action.icon} />
-                  </svg>
-                </span>
-                <span className="action-title">{action.title}</span>
-                <span className="action-subtitle">
-                  {action.subtitle}
-                </span>
-              </NavLink>
-            ))}
-          </div>
-        </section>
-
-      </div>
-
-      {/* SCHOOL STATISTICS */}
-      <section className="dashboard-panel statistics-panel" aria-label="School statistics">
-        <div className="panel-header statistics-header">
-          <div className="statistics-heading">
-            <span className="statistics-heading-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" focusable="false">
-                <path d="M3 13h5v8H3zm7-5h5v13h-5zm7-5h5v18h-5z" />
-              </svg>
-            </span>
-            <div>
-              <h3>School Statistics</h3>
-              <p>Enrollment and staffing at a glance</p>
-            </div>
-          </div>
-
-          <label className="statistics-filter">
-            <span>Campus</span>
-            <select className="school-filter" defaultValue="All Schools">
-              <option>All Schools</option>
-              <option>TMNHU School – Vadapudupatti</option>
-              <option>TMNHU Higher Secondary School</option>
-              <option>TMNHU Matriculation School</option>
-            </select>
-          </label>
-        </div>
-
-        <div className="statistics-grid">
-
-          <div className="stat-card">
-            <div className="stat-icon purple">🎓</div>
-            <div className="stat-content">
-              <p>Students</p>
-              <h2>1,240</h2>
-              <span className="growth">↑ 5%</span>
-            </div>
-            <div className="stat-chart purple-chart">
-              <svg viewBox="0 0 150 45">
-                <path d="M0 37 Q20 22 38 30 T75 18 T110 25 T150 5" />
-              </svg>
-            </div>
-          </div>
-
-          <div className="stat-card">
-            <div className="stat-icon blue">👨‍🏫</div>
-            <div className="stat-content">
-              <p>Staff</p>
-              <h2>186</h2>
-              <span className="growth">↑ 2%</span>
-            </div>
-            <div className="stat-chart blue-chart">
-              <svg viewBox="0 0 150 45">
-                <path d="M0 35 Q25 25 45 29 T85 20 T120 15 T150 4" />
-              </svg>
-            </div>
-          </div>
-
-          <div className="stat-card">
-            <div className="stat-icon green">🏢</div>
-            <div className="stat-content">
-              <p>Sections</p>
-              <h2>48</h2>
-              <span className="growth">↑ 1%</span>
-            </div>
-            <div className="stat-chart green-chart">
-              <svg viewBox="0 0 150 45">
-                <path d="M0 35 Q20 30 40 25 T80 28 T115 12 T150 5" />
-              </svg>
-            </div>
-          </div>
-
-          <div className="stat-card">
-            <div className="stat-icon orange">🏫</div>
-            <div className="stat-content">
-              <p>Schools</p>
-              <h2>3</h2>
-              <span className="growth orange-growth">↑ 0%</span>
-            </div>
-            <div className="stat-chart orange-chart">
-              <svg viewBox="0 0 150 45">
-                <path d="M0 36 Q25 24 45 30 T80 20 T120 15 T150 5" />
-              </svg>
-            </div>
-          </div>
-
-        </div>
+        )}
       </section>
 
     </div>
