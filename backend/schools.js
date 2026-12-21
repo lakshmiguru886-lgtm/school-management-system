@@ -23,7 +23,9 @@ const verifyToken = (req, res, next) => {
 // Secretary access only
 const secretaryOnly = (req, res, next) => {
     if (req.user.role !== 'secretary') {
-        return res.status(403).json({ message: 'Secretary access only' });
+        return res.status(403).json({
+            message: 'Secretary access only'
+        });
     }
     next();
 };
@@ -32,8 +34,10 @@ const secretaryOnly = (req, res, next) => {
 router.post('/add', verifyToken, secretaryOnly, (req, res) => {
     const { school_name, school_code, address } = req.body;
 
-    if (!school_name) {
-        return res.status(400).json({ message: 'School name required' });
+    if (!school_name || !school_name.trim()) {
+        return res.status(400).json({
+            message: 'School name required'
+        });
     }
 
     const sql = `
@@ -41,10 +45,14 @@ router.post('/add', verifyToken, secretaryOnly, (req, res) => {
         VALUES (?, ?, ?)
     `;
 
-    db.query(sql, [school_name, school_code || null, address || null],
+    db.query(
+        sql,
+        [school_name.trim(), school_code || null, address || null],
         (err, result) => {
             if (err) {
-                return res.status(500).json({ message: err.message });
+                return res.status(500).json({
+                    message: err.message
+                });
             }
 
             res.status(201).json({
@@ -57,13 +65,54 @@ router.post('/add', verifyToken, secretaryOnly, (req, res) => {
 
 // View all schools
 router.get('/all', verifyToken, secretaryOnly, (req, res) => {
-    db.query('SELECT * FROM schools ORDER BY school_id DESC', (err, results) => {
-        if (err) {
-            return res.status(500).json({ message: err.message });
-        }
+    db.query(
+        'SELECT * FROM schools ORDER BY school_id DESC',
+        (err, results) => {
+            if (err) {
+                return res.status(500).json({
+                    message: err.message
+                });
+            }
 
-        res.json(results);
-    });
+            res.json(results);
+        }
+    );
+});
+
+// Delete school
+router.delete('/:id', verifyToken, secretaryOnly, (req, res) => {
+    const schoolId = Number(req.params.id);
+
+    if (!Number.isInteger(schoolId) || schoolId <= 0) {
+        return res.status(400).json({
+            message: 'Invalid school ID'
+        });
+    }
+
+    db.query(
+        'DELETE FROM schools WHERE school_id = ?',
+        [schoolId],
+        (err, result) => {
+            if (err) {
+                console.error('School delete error:', err);
+
+                return res.status(500).json({
+                    message: err.message
+                });
+            }
+
+            if (result.affectedRows === 0) {
+                return res.status(404).json({
+                    message: 'School not found'
+                });
+            }
+
+            res.json({
+                message: 'School deleted successfully',
+                school_id: schoolId
+            });
+        }
+    );
 });
 
 module.exports = router;

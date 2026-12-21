@@ -23,7 +23,7 @@ function Schools() {
       const data = await response.json();
 
       if (response.ok) {
-        setSchools(data);
+        setSchools(Array.isArray(data) ? data : []);
       } else {
         alert(data.message || 'Unable to load schools');
       }
@@ -37,6 +37,14 @@ function Schools() {
   useEffect(() => {
     fetchSchools();
   }, []);
+
+  // OPEN SELECTED SCHOOL
+  const handleOpenSchool = (schoolId) => {
+    localStorage.setItem('activeSchoolId', String(schoolId));
+    localStorage.setItem('selectedSchoolId', String(schoolId));
+
+    navigate(`/students?school_id=${schoolId}`);
+  };
 
   const handleAddSchool = async (e) => {
     e.preventDefault();
@@ -82,6 +90,7 @@ function Schools() {
 
   return (
     <div className="dashboard-container">
+
       <header className="dashboard-header">
         <div>
           <h1>Schools Management</h1>
@@ -93,7 +102,11 @@ function Schools() {
         <h3>Add New School</h3>
 
         <form onSubmit={handleAddSchool}>
-          <div style={{ display: 'flex', gap: 12, maxWidth: 600 }}>
+          <div style={{
+            display: 'flex',
+            gap: 12,
+            maxWidth: 600
+          }}>
             <input
               type="text"
               placeholder="Enter School Name"
@@ -115,7 +128,10 @@ function Schools() {
         </form>
       </section>
 
-      <section className="dashboard-panel" style={{ padding: 24, marginTop: 20 }}>
+      <section
+        className="dashboard-panel"
+        style={{ padding: 24, marginTop: 20 }}
+      >
         <h3>All Schools ({schools.length})</h3>
 
         {loading ? (
@@ -129,27 +145,37 @@ function Schools() {
             gap: 20,
             marginTop: 20
           }}>
+
             {schools.map((school) => (
               <div
                 key={school.school_id}
-                onClick={() => navigate(`/students?school_id=${school.school_id}`)}
                 style={{
                   padding: 24,
                   border: '1px solid #e5e0eb',
                   borderRadius: 12,
-                  cursor: 'pointer',
                   background: '#fff',
                   boxShadow: '0 2px 8px rgba(0,0,0,0.05)'
                 }}
               >
                 <h3>{school.school_name}</h3>
-                <p style={{ color: '#777' }}>Student Management</p>
-                <button type="button">Open School →</button>
+
+                <p style={{ color: '#777' }}>
+                  School ID: {school.school_id}
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() => handleOpenSchool(school.school_id)}
+                >
+                  Open School →
+                </button>
               </div>
             ))}
+
           </div>
         )}
       </section>
+
     </div>
   );
 }

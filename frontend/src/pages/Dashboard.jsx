@@ -5,7 +5,10 @@ import './Dashboard.css';
 
 function Dashboard() {
   const [schools, setSchools] = useState([]);
+  const [totalStudents, setTotalStudents] = useState(0);
+  const [totalStaff, setTotalStaff] = useState(0);
   const [loading, setLoading] = useState(true);
+
   const navigate = useNavigate();
 
   const user = JSON.parse(localStorage.getItem('user') || '{}');
@@ -30,13 +33,65 @@ function Dashboard() {
 
         const data = await response.json();
 
-        if (response.ok) {
-          setSchools(Array.isArray(data) ? data : []);
-        } else {
-          alert(data.message || 'Unable to load schools');
+        if (!response.ok) {
+          throw new Error(data.message || 'Unable to load schools');
         }
+
+        const schoolList = Array.isArray(data) ? data : [];
+        setSchools(schoolList);
+
+        let studentCount = 0;
+        let staffCount = 0;
+
+        schoolList.forEach((school) => {
+          const schoolId = school.school_id;
+
+          // Student Excel data
+          try {
+            const studentData = JSON.parse(
+              localStorage.getItem(
+                `school-${schoolId}-class-summary`
+              ) || 'null'
+            );
+
+            if (studentData) {
+              if (typeof studentData.totalStudents === 'number') {
+                studentCount += studentData.totalStudents;
+              } else if (Array.isArray(studentData.classes)) {
+                studentCount += studentData.classes.reduce(
+                  (sum, item) =>
+                    sum +
+                    (Number(item.boys) || 0) +
+                    (Number(item.girls) || 0),
+                  0
+                );
+              }
+            }
+          } catch (error) {
+            console.error('Student count error:', error);
+          }
+
+          // Faculty Excel data
+          try {
+            const facultyData = JSON.parse(
+              localStorage.getItem(
+                `school-${schoolId}-faculty-data`
+              ) || '[]'
+            );
+
+            if (Array.isArray(facultyData)) {
+              staffCount += facultyData.length;
+            }
+          } catch (error) {
+            console.error('Staff count error:', error);
+          }
+        });
+
+        setTotalStudents(studentCount);
+        setTotalStaff(staffCount);
+
       } catch (error) {
-        console.error('School loading error:', error);
+        console.error('Dashboard loading error:', error);
       } finally {
         setLoading(false);
       }
@@ -45,12 +100,12 @@ function Dashboard() {
     fetchSchools();
   }, [isSecretary]);
 
-  const summary = [
-    { title: 'Total Schools', value: schools.length, icon: '🏫', color: 'purple' },
-    { title: 'Total Students', value: '--', icon: '🎓', color: 'blue' },
-    { title: 'Total Staff', value: '--', icon: '👨‍🏫', color: 'orange' },
-    { title: 'Total Sections', value: '--', icon: '🏢', color: 'green' }
-  ];
+  const manageSchool = (schoolId) => {
+    localStorage.setItem('activeSchoolId', String(schoolId));
+    localStorage.setItem('selectedSchoolId', String(schoolId));
+
+    navigate(`/students?school_id=${schoolId}`);
+  };
 
   if (!isSecretary) {
     return (
@@ -68,17 +123,21 @@ function Dashboard() {
         </section>
 
         <div className="summary-grid">
-          {summary.slice(1).map((item) => (
-            <div className="summary-card" key={item.title}>
-              <div className={`summary-icon ${item.color}`}>
-                {item.icon}
-              </div>
-              <div>
-                <p>{item.title}</p>
-                <h2>--</h2>
-              </div>
+          <div className="summary-card">
+            <div className="summary-icon blue">🎓</div>
+            <div>
+              <p>Total Students</p>
+              <h2>--</h2>
             </div>
-          ))}
+          </div>
+
+          <div className="summary-card">
+            <div className="summary-icon orange">👨‍🏫</div>
+            <div>
+              <p>Total Staff</p>
+              <h2>--</h2>
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -90,8 +149,9 @@ function Dashboard() {
       <header className="dashboard-header">
         <div>
           <h1>Secretary Dashboard</h1>
-          <p>Home / Dashboard</p>
+        
         </div>
+
         <span className="dashboard-header-badge">
           All Schools Management
         </span>
@@ -100,28 +160,48 @@ function Dashboard() {
       <section className="dashboard-welcome">
         <div>
           <h2>Welcome, {user.name || 'Secretary'}!</h2>
-          <p>Here's an overview of all registered schools.</p>
+          <p>Here's an overview of all schools.</p>
         </div>
+
         <button onClick={() => navigate('/schools')}>
           + Add New School
         </button>
       </section>
 
+      {/* Overall Student and Staff Counts */}
       <div className="summary-grid">
-        {summary.map((item) => (
-          <div className="summary-card" key={item.title}>
-            <div className={`summary-icon ${item.color}`}>
-              {item.icon}
-            </div>
-            <div>
-              <p>{item.title}</p>
-              <h2>{item.value}</h2>
-            </div>
+
+        <div className="summary-card">
+          <div className="summary-icon blue">
+            🎓
           </div>
-        ))}
+
+          <div>
+            <p>Total Students</p>
+            <h2>
+              {loading ? '...' : totalStudents.toLocaleString('en-IN')}
+            </h2>
+          </div>
+        </div>
+
+        <div className="summary-card">
+          <div className="summary-icon orange">
+            👨‍🏫
+          </div>
+
+          <div>
+            <p>Total Staff</p>
+            <h2>
+              {loading ? '...' : totalStaff.toLocaleString('en-IN')}
+            </h2>
+          </div>
+        </div>
+
       </div>
 
+      {/* All Schools */}
       <section className="dashboard-panel schools-panel">
+
         <div className="panel-header">
           <div>
             <h3>🏫 All Schools</h3>
@@ -134,20 +214,25 @@ function Dashboard() {
         </div>
 
         {loading ? (
-          <div className="empty-message">Loading schools...</div>
+          <div className="empty-message">
+            Loading schools...
+          </div>
         ) : schools.length === 0 ? (
           <div className="empty-message">
             <div className="empty-icon">🏫</div>
             <h3>No Schools Added Yet</h3>
             <p>Add your first school to get started.</p>
+
             <NavLink to="/schools" className="view-schools-btn">
               + Add School
             </NavLink>
           </div>
         ) : (
           <div className="school-list">
+
             {schools.map((school) => (
               <div className="school-row" key={school.school_id}>
+
                 <div className="school-icon">🏫</div>
 
                 <div className="school-details">
@@ -162,16 +247,17 @@ function Dashboard() {
 
                 <button
                   className="manage-btn"
-                  onClick={() =>
-                    navigate(`/students?school_id=${school.school_id}`)
-                  }
+                  onClick={() => manageSchool(school.school_id)}
                 >
                   Manage →
                 </button>
+
               </div>
             ))}
+
           </div>
         )}
+
       </section>
 
     </div>
