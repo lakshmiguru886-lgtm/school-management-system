@@ -32,7 +32,7 @@ const secretaryOnly = (req, res, next) => {
 
 // Add new school
 router.post('/add', verifyToken, secretaryOnly, (req, res) => {
-    const { school_name, school_code, address } = req.body;
+    const { school_name, address } = req.body;
 
     if (!school_name || !school_name.trim()) {
         return res.status(400).json({
@@ -41,13 +41,13 @@ router.post('/add', verifyToken, secretaryOnly, (req, res) => {
     }
 
     const sql = `
-        INSERT INTO schools (school_name, school_code, address)
-        VALUES (?, ?, ?)
+        INSERT INTO schools (school_name, address)
+        VALUES (?, ?)
     `;
 
     db.query(
         sql,
-        [school_name.trim(), school_code || null, address || null],
+        [school_name.trim(), address || null],
         (err, result) => {
             if (err) {
                 return res.status(500).json({
@@ -79,8 +79,8 @@ router.get('/all', verifyToken, secretaryOnly, (req, res) => {
     );
 });
 
-// Delete school
-router.delete('/:id', verifyToken, secretaryOnly, (req, res) => {
+// Delete school and related login accounts
+router.delete('/delete/:id', verifyToken, secretaryOnly, (req, res) => {
     const schoolId = Number(req.params.id);
 
     if (!Number.isInteger(schoolId) || schoolId <= 0) {
@@ -89,30 +89,63 @@ router.delete('/:id', verifyToken, secretaryOnly, (req, res) => {
         });
     }
 
-    db.query(
-        'DELETE FROM schools WHERE school_id = ?',
-        [schoolId],
-        (err, result) => {
-            if (err) {
-                console.error('School delete error:', err);
-
-                return res.status(500).json({
-                    message: err.message
-                });
-            }
-
-            if (result.affectedRows === 0) {
-                return res.status(404).json({
-                    message: 'School not found'
-                });
-            }
-
-            res.json({
-                message: 'School deleted successfully',
-                school_id: schoolId
+    db.beginTransaction((err) => {
+        if (err) {
+            return res.status(500).json({
+                message: 'Unable to start transaction'
             });
         }
-    );
+
+        db.query(
+            'DELETE FROM users WHERE school_id = ?',
+            [schoolId],
+            (userErr) => {
+                if (userErr) {
+                    return db.rollback(() => {
+                        res.status(500).json({
+                            message: userErr.message
+                        });
+                    });
+                }
+
+                db.query(
+                    'DELETE FROM schools WHERE school_id = ?',
+                    [schoolId],
+                    (schoolErr, result) => {
+                        if (schoolErr) {
+                            return db.rollback(() => {
+                                res.status(500).json({
+                                    message: schoolErr.message
+                                });
+                            });
+                        }
+
+                        if (result.affectedRows === 0) {
+                            return db.rollback(() => {
+                                res.status(404).json({
+                                    message: 'School not found'
+                                });
+                            });
+                        }
+
+                        db.commit((commitErr) => {
+                            if (commitErr) {
+                                return db.rollback(() => {
+                                    res.status(500).json({
+                                        message: 'Delete failed'
+                                    });
+                                });
+                            }
+
+                            res.json({
+                                message: 'School and its login accounts deleted successfully'
+                            });
+                        });
+                    }
+                );
+            }
+        );
+    });
 });
 
 module.exports = router;

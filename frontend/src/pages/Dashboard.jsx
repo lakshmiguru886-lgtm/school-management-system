@@ -46,7 +46,6 @@ function Dashboard() {
         schoolList.forEach((school) => {
           const schoolId = school.school_id;
 
-          // Student Excel data
           try {
             const studentData = JSON.parse(
               localStorage.getItem(
@@ -71,7 +70,6 @@ function Dashboard() {
             console.error('Student count error:', error);
           }
 
-          // Faculty Excel data
           try {
             const facultyData = JSON.parse(
               localStorage.getItem(
@@ -100,7 +98,7 @@ function Dashboard() {
     fetchSchools();
   }, [isSecretary]);
 
-  const manageSchool = (schoolId) => {
+  const openSchool = (schoolId) => {
     localStorage.setItem('activeSchoolId', String(schoolId));
     localStorage.setItem('selectedSchoolId', String(schoolId));
 
@@ -112,14 +110,19 @@ function Dashboard() {
       <div className="dashboard-container">
         <header className="dashboard-header">
           <div>
+            <span className="dashboard-eyebrow">
+              SCHOOL ADMINISTRATION
+            </span>
             <h1>School Dashboard</h1>
             <p>Home / Dashboard</p>
           </div>
         </header>
 
         <section className="dashboard-welcome">
-          <h2>Welcome, {user.name || 'User'}!</h2>
-          <p>Your school dashboard is ready.</p>
+          <div>
+            <h2>Welcome back, {user.name || 'User'}!</h2>
+            <p>Your school dashboard is ready.</p>
+          </div>
         </section>
 
         <div className="summary-grid">
@@ -148,34 +151,52 @@ function Dashboard() {
 
       <header className="dashboard-header">
         <div>
-          <h1>Secretary Dashboard</h1>
-        
+          <span className="dashboard-eyebrow">
+            SCHOOL ADMINISTRATION
+          </span>
+          <h1>Schools Management</h1>
+          <p>Home / All Schools</p>
         </div>
 
-        <span className="dashboard-header-badge">
-          All Schools Management
-        </span>
+        <div className="dashboard-header-badge">
+          <span className="header-badge-dot"></span>
+          Secretary Account
+        </div>
       </header>
 
       <section className="dashboard-welcome">
-        <div>
-          <h2>Welcome, {user.name || 'Secretary'}!</h2>
-          <p>Here's an overview of all schools.</p>
+        <div className="welcome-content">
+          <span className="welcome-small">
+            YOUR ADMINISTRATION PANEL
+          </span>
+          <h2>Welcome back, {user.name || 'Secretary'}!</h2>
+          <p>
+            Manage and monitor all your registered schools in one place.
+          </p>
         </div>
 
-        <button onClick={() => navigate('/schools')}>
-          + Add New School
-        </button>
+        <div className="welcome-action">
+          <button onClick={() => navigate('/schools')}>
+            <span>+</span> Add New School
+          </button>
+        </div>
       </section>
 
-      {/* Overall Student and Staff Counts */}
+      <section className="school-overview">
+        <div className="overview-icon">🏫</div>
+        <div>
+          <p>Total Registered Schools</p>
+          <h2>{loading ? '...' : schools.length}</h2>
+        </div>
+        <div className="overview-side">
+          <span className="overview-dot"></span>
+          Schools Overview
+        </div>
+      </section>
+
       <div className="summary-grid">
-
         <div className="summary-card">
-          <div className="summary-icon blue">
-            🎓
-          </div>
-
+          <div className="summary-icon blue">🎓</div>
           <div>
             <p>Total Students</p>
             <h2>
@@ -185,10 +206,7 @@ function Dashboard() {
         </div>
 
         <div className="summary-card">
-          <div className="summary-icon orange">
-            👨‍🏫
-          </div>
-
+          <div className="summary-icon orange">👨‍🏫</div>
           <div>
             <p>Total Staff</p>
             <h2>
@@ -196,26 +214,26 @@ function Dashboard() {
             </h2>
           </div>
         </div>
-
       </div>
 
-      {/* All Schools */}
       <section className="dashboard-panel schools-panel">
 
         <div className="panel-header">
           <div>
-            <h3>🏫 All Schools</h3>
-            <p>Manage and view registered schools</p>
+            <span className="section-eyebrow">INSTITUTIONS</span>
+            <h3>All Schools</h3>
+            <p>Access and manage your registered institutions.</p>
           </div>
 
           <NavLink to="/schools" className="view-schools-btn">
-            View All Schools →
+            Manage Schools →
           </NavLink>
         </div>
 
         {loading ? (
           <div className="empty-message">
-            Loading schools...
+            <div className="loading-spinner"></div>
+            <p>Loading schools...</p>
           </div>
         ) : schools.length === 0 ? (
           <div className="empty-message">
@@ -223,38 +241,58 @@ function Dashboard() {
             <h3>No Schools Added Yet</h3>
             <p>Add your first school to get started.</p>
 
-            <NavLink to="/schools" className="view-schools-btn">
+            <button
+              className="empty-add-btn"
+              onClick={() => navigate('/schools')}
+            >
               + Add School
-            </NavLink>
+            </button>
           </div>
         ) : (
-          <div className="school-list">
+          <div className="school-cards-grid">
+            {schools.map((school, index) => (
+              <article className="school-card" key={school.school_id}>
 
-            {schools.map((school) => (
-              <div className="school-row" key={school.school_id}>
+                <div className={`school-card-top school-color-${index % 4}`}>
+                  <div className="school-card-icon">🏫</div>
 
-                <div className="school-icon">🏫</div>
-
-                <div className="school-details">
-                  <h4>{school.school_name}</h4>
-                  <p>School ID: {school.school_id}</p>
+                  <span className="school-active-badge">
+                    <span></span> Active
+                  </span>
                 </div>
 
-                <div className="school-status">
-                  <span className="status-dot"></span>
-                  Active
+                <div className="school-card-body">
+
+                  <span className="school-number">
+                    SCHOOL {String(index + 1).padStart(2, '0')}
+                  </span>
+
+                  <h3>{school.school_name}</h3>
+
+                  <p className="school-id">
+                    School ID: {school.school_id}
+                  </p>
+
+                  <div className="school-card-divider"></div>
+
+                  <div className="school-management-label">
+                    <span className="management-icon">🎓</span>
+                    <div>
+                      <strong>Student Management</strong>
+                      <small>Manage school students and records</small>
+                    </div>
+                  </div>
+
+                  <button
+                    className="open-school-btn"
+                    onClick={() => openSchool(school.school_id)}
+                  >
+                    Open School <span>→</span>
+                  </button>
+
                 </div>
-
-                <button
-                  className="manage-btn"
-                  onClick={() => manageSchool(school.school_id)}
-                >
-                  Manage →
-                </button>
-
-              </div>
+              </article>
             ))}
-
           </div>
         )}
 

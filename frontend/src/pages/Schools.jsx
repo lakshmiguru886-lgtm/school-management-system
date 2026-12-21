@@ -1,12 +1,15 @@
 
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import './Schools.css';
 
 function Schools() {
   const [schools, setSchools] = useState([]);
   const [schoolName, setSchoolName] = useState('');
   const [loading, setLoading] = useState(true);
   const [adding, setAdding] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [selectedSchool, setSelectedSchool] = useState(null);
 
   const token = localStorage.getItem('token');
   const navigate = useNavigate();
@@ -16,7 +19,9 @@ function Schools() {
       const response = await fetch(
         'http://localhost:5000/api/schools/all',
         {
-          headers: { Authorization: `Bearer ${token}` }
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
         }
       );
 
@@ -38,7 +43,7 @@ function Schools() {
     fetchSchools();
   }, []);
 
-  // OPEN SELECTED SCHOOL
+  // Open selected school
   const handleOpenSchool = (schoolId) => {
     localStorage.setItem('activeSchoolId', String(schoolId));
     localStorage.setItem('selectedSchoolId', String(schoolId));
@@ -46,6 +51,7 @@ function Schools() {
     navigate(`/students?school_id=${schoolId}`);
   };
 
+  // Add school
   const handleAddSchool = async (e) => {
     e.preventDefault();
 
@@ -88,93 +94,203 @@ function Schools() {
     }
   };
 
-  return (
-    <div className="dashboard-container">
+  // Delete school
+  const handleDeleteSchool = async () => {
+    if (!selectedSchool) return;
 
-      <header className="dashboard-header">
+    setDeleting(true);
+
+    try {
+      const response = await fetch(
+        `http://localhost:5000/api/schools/delete/${selectedSchool.school_id}`,
+        {
+          method: 'DELETE',
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        alert(data.message || 'Unable to delete school');
+        return;
+      }
+
+      setSelectedSchool(null);
+      await fetchSchools();
+      alert('School deleted successfully!');
+    } catch {
+      alert('Backend connection failed');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <div className="schools-page">
+
+      <header className="schools-page-header">
         <div>
+          <span className="schools-eyebrow">
+            SCHOOL ADMINISTRATION
+          </span>
           <h1>Schools Management</h1>
           <p>Home / All Schools</p>
         </div>
+
+        <div className="schools-count">
+          <span>Total Schools</span>
+          <strong>{schools.length}</strong>
+        </div>
       </header>
 
-      <section className="dashboard-panel" style={{ padding: 24 }}>
-        <h3>Add New School</h3>
-
-        <form onSubmit={handleAddSchool}>
-          <div style={{
-            display: 'flex',
-            gap: 12,
-            maxWidth: 600
-          }}>
-            <input
-              type="text"
-              placeholder="Enter School Name"
-              value={schoolName}
-              onChange={(e) => setSchoolName(e.target.value)}
-              required
-              style={{
-                flex: 1,
-                padding: 12,
-                borderRadius: 8,
-                border: '1px solid #ddd'
-              }}
-            />
-
-            <button type="submit" disabled={adding}>
-              {adding ? 'Adding...' : '+ Add School'}
-            </button>
+      {/* Add School */}
+      <section className="add-school-panel">
+        <div className="schools-section-heading">
+          <div>
+            <h2>Add New School</h2>
+            <p>Register a new school in your management system.</p>
           </div>
+          <span className="school-heading-icon">+</span>
+        </div>
+
+        <form
+          className="add-school-form"
+          onSubmit={handleAddSchool}
+        >
+          <input
+            type="text"
+            placeholder="Enter School Name"
+            value={schoolName}
+            onChange={(e) => setSchoolName(e.target.value)}
+            required
+          />
+
+          <button type="submit" disabled={adding}>
+            {adding ? 'Adding...' : '+ Add School'}
+          </button>
         </form>
       </section>
 
-      <section
-        className="dashboard-panel"
-        style={{ padding: 24, marginTop: 20 }}
-      >
-        <h3>All Schools ({schools.length})</h3>
+      {/* All Schools */}
+      <section className="all-schools-panel">
+        <div className="schools-section-heading">
+          <div>
+            <h2>All Schools</h2>
+            <p>Manage all registered schools.</p>
+          </div>
+
+          <span className="schools-total-label">
+            {schools.length} Schools
+          </span>
+        </div>
 
         {loading ? (
-          <p>Loading schools...</p>
+          <div className="schools-empty">
+            Loading schools...
+          </div>
         ) : schools.length === 0 ? (
-          <p>No schools added yet.</p>
+          <div className="schools-empty">
+            No schools added yet.
+          </div>
         ) : (
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
-            gap: 20,
-            marginTop: 20
-          }}>
-
-            {schools.map((school) => (
+          <div className="schools-grid">
+            {schools.map((school, index) => (
               <div
+                className="school-management-card"
                 key={school.school_id}
-                style={{
-                  padding: 24,
-                  border: '1px solid #e5e0eb',
-                  borderRadius: 12,
-                  background: '#fff',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.05)'
-                }}
               >
-                <h3>{school.school_name}</h3>
+                <div className={`school-card-banner banner-${index % 4}`}>
+                  <div className="school-card-symbol">
+                    <span>🏫</span>
+                  </div>
 
-                <p style={{ color: '#777' }}>
-                  School ID: {school.school_id}
-                </p>
+                  <span className="school-active-badge">
+                    Active
+                  </span>
+                </div>
 
-                <button
-                  type="button"
-                  onClick={() => handleOpenSchool(school.school_id)}
-                >
-                  Open School →
-                </button>
+                <div className="school-card-content">
+                  <h3>{school.school_name}</h3>
+
+                  <p>Student Management</p>
+
+                  <div className="school-card-actions">
+                    <button
+                      className="school-open-button"
+                      type="button"
+                      onClick={() => handleOpenSchool(school.school_id)}
+                    >
+                      Open School →
+                    </button>
+
+                    <button
+                      className="school-delete-button"
+                      type="button"
+                      onClick={() => setSelectedSchool(school)}
+                    >
+                      <span>🗑</span> Delete
+                    </button>
+                  </div>
+                </div>
               </div>
             ))}
-
           </div>
         )}
       </section>
+
+      {/* Delete Confirmation Popup */}
+      {selectedSchool && (
+        <div
+          className="delete-modal-overlay"
+          onClick={() => {
+            if (!deleting) setSelectedSchool(null);
+          }}
+        >
+          <div
+            className="delete-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="delete-modal-icon">
+              !
+            </div>
+
+            <h2>Delete School?</h2>
+
+            <p>
+              Are you sure you want to delete
+              <strong> {selectedSchool.school_name} </strong>?
+            </p>
+
+            <p className="delete-warning">
+              This will also delete login accounts linked to this
+              school. This action cannot be undone.
+            </p>
+
+            <div className="delete-modal-actions">
+              <button
+                type="button"
+                className="delete-cancel-button"
+                onClick={() => setSelectedSchool(null)}
+                disabled={deleting}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                className="delete-confirm-button"
+                onClick={handleDeleteSchool}
+                disabled={deleting}
+              >
+                {deleting ? 'Deleting...' : 'Yes, Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );

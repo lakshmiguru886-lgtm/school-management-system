@@ -1,49 +1,29 @@
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import "./Staffs.css";
 
 function Staffs() {
-  const fileInputRef = useRef(null);
-
   const user = JSON.parse(localStorage.getItem("user") || "{}");
+  const params = new URLSearchParams(window.location.search);
+
   const schoolKey =
+    params.get("school_id") ||
     localStorage.getItem("activeSchoolId") ||
     localStorage.getItem("selectedSchoolId") ||
     user.school_id ||
+    user.schoolId ||
     "default";
 
+  const sharedKey = `school-${schoolKey}-timetable-source`;
   const storageKey = `school-${schoolKey}-faculty-data`;
-
-  const [staff, setStaff] = useState([]);
-  const [search, setSearch] = useState("");
-  const [designationFilter, setDesignationFilter] = useState("All");
-  const [appointmentFilter, setAppointmentFilter] = useState("All");
-  const [message, setMessage] = useState("");
-
-  // Load school-wise faculty data
-  useEffect(() => {
-    try {
-      const savedData = JSON.parse(
-        localStorage.getItem(storageKey) || "[]"
-      );
-      setStaff(Array.isArray(savedData) ? savedData : []);
-    } catch {
-      setStaff([]);
-    }
-  }, [storageKey]);
-
-  // Save faculty data
-  useEffect(() => {
-    localStorage.setItem(storageKey, JSON.stringify(staff));
-  }, [staff, storageKey]);
 
   const normalize = (value) =>
     String(value ?? "").trim().toLowerCase();
 
   const getCell = (row, ...names) => {
     for (const name of names) {
-      const key = Object.keys(row).find(
+      const key = Object.keys(row || {}).find(
         (item) => normalize(item) === normalize(name)
       );
 
@@ -54,122 +34,46 @@ function Staffs() {
     return "";
   };
 
-  const formatDate = (value) => {
-    if (!value) return "";
+  const convertStaff = (rows) => {
+    if (!Array.isArray(rows)) return [];
 
-    if (value instanceof Date && !isNaN(value)) {
-      return value.toLocaleDateString("en-GB");
-    }
-
-    return String(value).trim();
-  };
-
-  // Find and read Faculty sheet
-  const parseFacultySheet = (workbook) => {
-    const sheetName = workbook.SheetNames.find(
-      (name) => normalize(name) === "faculty"
-    );
-
-    if (!sheetName) {
-      throw new Error("Faculty sheet not found in Excel file.");
-    }
-
-    const worksheet = workbook.Sheets[sheetName];
-
-    const rows = XLSX.utils.sheet_to_json(worksheet, {
-      header: 1,
-      defval: "",
-      raw: false,
-    });
-
-    let headerIndex = -1;
-
-    for (let i = 0; i < rows.length; i++) {
-      const headers = rows[i].map(normalize);
-
-      const hasName = headers.some(
-        (h) => h.includes("full name") || h === "name"
-      );
-
-      const hasDesignation = headers.some(
-        (h) => h.includes("designation")
-      );
-
-      if (hasName && hasDesignation) {
-        headerIndex = i;
-        break;
-      }
-    }
-
-    if (headerIndex === -1) {
-      throw new Error("Faculty column headings could not be found.");
-    }
-
-    const headers = rows[headerIndex].map((h) => String(h).trim());
-
-    const records = rows.slice(headerIndex + 1).map((row) => {
-      const item = {};
-
-      headers.forEach((header, index) => {
-        item[header] = row[index] ?? "";
-      });
-
-      return item;
-    });
-
-    const parsedStaff = records
+    return rows
       .map((row, index) => {
-        const fullName = getCell(row, "Full Name", "Full Name *", "Name");
+        const fullName = getCell(
+          row,
+          "Full Name",
+          "Full Name *",
+          "Name"
+        );
 
         if (!fullName) return null;
 
         return {
           id:
             getCell(row, "Employee ID", "Employee ID *") ||
-            `STAFF-${Date.now()}-${index}`,
-
+            `STAFF-${index + 1}`,
           fullName,
-
-          designation: getCell(
-            row,
-            "Designation",
-            "Designation *"
-          ),
-
+          designation: getCell(row, "Designation", "Designation *"),
           mainSubject: getCell(row, "Main Subject"),
-
           otherSubjects: getCell(row, "Other Subjects"),
-
-          highestQualification: getCell(
-            row,
-            "Highest Qualification"
-          ),
-
+          highestQualification: getCell(row, "Highest Qualification"),
           professionalQualification: getCell(
             row,
             "Professional Qualification"
           ),
-
           tetStatus: getCell(row, "TET Status"),
-
           appointmentType: getCell(row, "Appointment Type"),
-
-          dateOfJoining: formatDate(
-            getCell(row, "Date of Joining")
-          ),
-
+          dateOfJoining: getCell(row, "Date of Joining"),
           experience: getCell(
             row,
             "Total Experience (years)",
             "Total Experience"
           ),
-
           trainingHours: getCell(
             row,
             "CPD Training Hours (this year)",
             "CPD Training Hours"
           ),
-
           maxPeriods: getCell(
             row,
             "Max Periods per Week (optional)",
@@ -178,76 +82,158 @@ function Staffs() {
         };
       })
       .filter(Boolean);
-
-    if (parsedStaff.length === 0) {
-      throw new Error("No faculty records found in the Faculty sheet.");
-    }
-
-    return parsedStaff;
   };
 
-  // Import Excel
-  const handleImport = (event) => {
-    const file = event.target.files?.[0];
+  const loadInitialStaff = () => {
+    try {
+      const shared = JSON.parse(
+        localStorage.getItem(sharedKey) || "null"
+      );
 
-    if (!file) return;
+      if (shared?.Faculty) {
+        return convertStaff(shared.Faculty);
+      }
 
-    setMessage("");
+      const oldData = JSON.parse(
+        localStorage.getItem(storageKey) || "[]"
+      );
 
-    const reader = new FileReader();
+      return Array.isArray(oldData) ? oldData : [];
+    } catch {
+      return [];
+    }
+  };
 
-    reader.onload = (e) => {
-      try {
-        const workbook = XLSX.read(e.target.result, {
-          type: "array",
-          cellDates: true,
+  const [staff, setStaff] = useState(loadInitialStaff);
+  const [search, setSearch] = useState("");
+  const [designationFilter, setDesignationFilter] = useState("All");
+  const [appointmentFilter, setAppointmentFilter] = useState("All");
+  const [message, setMessage] = useState("");
+  const [showAddForm, setShowAddForm] = useState(false);
+
+  const emptyForm = {
+    id: "",
+    fullName: "",
+    designation: "",
+    mainSubject: "",
+    otherSubjects: "",
+    appointmentType: "",
+    experience: "",
+    maxPeriods: "",
+  };
+
+  const [form, setForm] = useState(emptyForm);
+
+  // Save staff in both the Staff page and shared timetable workbook.
+  const saveStaff = (updatedStaff) => {
+    setStaff(updatedStaff);
+
+    localStorage.setItem(
+      storageKey,
+      JSON.stringify(updatedStaff)
+    );
+
+    try {
+      const shared = JSON.parse(
+        localStorage.getItem(sharedKey) || "null"
+      );
+
+      if (shared && Array.isArray(shared.Faculty)) {
+        const originalRows = shared.Faculty;
+
+        const updatedRows = updatedStaff.map((item) => {
+          const existing = originalRows.find(
+            (row) =>
+              getCell(row, "Employee ID", "Employee ID *") === item.id
+          );
+
+          const row = { ...(existing || {}) };
+
+          const setColumn = (names, value, defaultName) => {
+            const existingKey = Object.keys(row).find((key) =>
+              names.some((name) => normalize(name) === normalize(key))
+            );
+
+            row[existingKey || defaultName] = value;
+          };
+
+          setColumn(["Employee ID", "Employee ID *"], item.id, "Employee ID");
+          setColumn(["Full Name", "Full Name *", "Name"], item.fullName, "Full Name");
+          setColumn(["Designation", "Designation *"], item.designation, "Designation");
+          setColumn(["Main Subject"], item.mainSubject, "Main Subject");
+          setColumn(["Other Subjects"], item.otherSubjects, "Other Subjects");
+          setColumn(["Appointment Type"], item.appointmentType, "Appointment Type");
+          setColumn(
+            ["Total Experience (years)", "Total Experience"],
+            item.experience,
+            "Total Experience (years)"
+          );
+          setColumn(
+            ["Max Periods per Week (optional)", "Max Periods per Week"],
+            item.maxPeriods,
+            "Max Periods per Week (optional)"
+          );
+
+          return row;
         });
 
-        const importedStaff = parseFacultySheet(workbook);
-
-        setStaff(importedStaff);
-        setSearch("");
-        setDesignationFilter("All");
-        setAppointmentFilter("All");
-            } catch (error) {
-        setMessage(error.message || "Unable to import Excel file.");
-      } finally {
-        if (fileInputRef.current) {
-          fileInputRef.current.value = "";
-        }
+        localStorage.setItem(
+          sharedKey,
+          JSON.stringify({
+            ...shared,
+            Faculty: updatedRows,
+          })
+        );
       }
-    };
-
-    reader.onerror = () => {
-      setMessage("Unable to read the selected file.");
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
-    };
-
-    reader.readAsArrayBuffer(file);
+    } catch (error) {
+      console.error("Shared faculty update failed:", error);
+    }
   };
 
-  // Designation options
+  const handleAddStaff = (event) => {
+    event.preventDefault();
+
+    if (!form.fullName.trim()) {
+      setMessage("Please enter the staff name.");
+      return;
+    }
+
+    const staffId =
+      form.id.trim() ||
+      `STAFF-${Date.now()}`;
+
+    if (staff.some((item) => item.id === staffId)) {
+      setMessage("This Employee ID already exists.");
+      return;
+    }
+
+    const newStaff = {
+      ...form,
+      id: staffId,
+      fullName: form.fullName.trim(),
+    };
+
+    saveStaff([...staff, newStaff]);
+
+    setForm(emptyForm);
+    setShowAddForm(false);
+    setMessage("Staff added successfully.");
+  };
+
   const designations = useMemo(
     () => [
-      ...new Set(
-        staff.map((item) => item.designation).filter(Boolean)
-      ),
+      ...new Set(staff.map((item) => item.designation).filter(Boolean)),
     ],
     [staff]
   );
 
   const appointments = useMemo(
     () => [
-      ...new Set(
-        staff.map((item) => item.appointmentType).filter(Boolean)
-      ),
+      ...new Set(staff.map((item) => item.appointmentType).filter(Boolean)),
     ],
     [staff]
   );
 
-  // Search and filter
   const filteredStaff = useMemo(() => {
     return staff.filter((item) => {
       const searchText = normalize(search);
@@ -258,96 +244,63 @@ function Staffs() {
         normalize(item.designation).includes(searchText) ||
         normalize(item.mainSubject).includes(searchText);
 
-      const matchesDesignation =
-        designationFilter === "All" ||
-        item.designation === designationFilter;
-
-      const matchesAppointment =
-        appointmentFilter === "All" ||
-        item.appointmentType === appointmentFilter;
-
       return (
         matchesSearch &&
-        matchesDesignation &&
-        matchesAppointment
+        (designationFilter === "All" ||
+          item.designation === designationFilter) &&
+        (appointmentFilter === "All" ||
+          item.appointmentType === appointmentFilter)
       );
     });
   }, [staff, search, designationFilter, appointmentFilter]);
 
-  // Export Excel
   const handleExport = () => {
     if (!staff.length) {
-      setMessage("No faculty data available to export.");
+      setMessage("No staff data available.");
       return;
     }
 
-    const exportData = staff.map((item) => ({
+    const rows = staff.map((item) => ({
       "Employee ID": item.id,
       "Full Name": item.fullName,
       Designation: item.designation,
       "Main Subject": item.mainSubject,
       "Other Subjects": item.otherSubjects,
-      "Highest Qualification": item.highestQualification,
-      "Professional Qualification": item.professionalQualification,
-      "TET Status": item.tetStatus,
       "Appointment Type": item.appointmentType,
-      "Date of Joining": item.dateOfJoining,
       "Total Experience (years)": item.experience,
-      "CPD Training Hours": item.trainingHours,
       "Max Periods per Week": item.maxPeriods,
     }));
 
-    const worksheet = XLSX.utils.json_to_sheet(exportData);
+    const worksheet = XLSX.utils.json_to_sheet(rows);
     const workbook = XLSX.utils.book_new();
 
     XLSX.utils.book_append_sheet(workbook, worksheet, "Faculty");
-
     XLSX.writeFile(workbook, "Faculty_Staff_Details.xlsx");
   };
 
-  // Delete imported data
   const handleDelete = () => {
     if (!staff.length) return;
 
-    const confirmed = window.confirm(
-      "Are you sure you want to delete all faculty records?"
-    );
-
-    if (confirmed) {
-      setStaff([]);
-      setMessage("Faculty data cleared.");
+    if (window.confirm("Delete all faculty records?")) {
+      saveStaff([]);
+      setMessage("Staff records cleared.");
     }
   };
 
-  // Current workbook has no separate availability field.
-  // Therefore all imported faculty records are counted as available.
-  const totalStaff = staff.length;
-  const availableStaff = staff.length;
-
-  // Staff requirement will be connected to School Profile later.
-  const totalStaffNeeded = 0;
-
   return (
     <div className="staff-page">
-
-      {/* Page Header */}
       <header className="staff-page-header">
         <h1>Staff Management</h1>
 
         <div className="staff-header-actions">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".xlsx,.xls"
-            onChange={handleImport}
-            hidden
-          />
-
           <button
             className="staff-import-btn"
-            onClick={() => fileInputRef.current?.click()}
+            onClick={() => {
+              setShowAddForm(!showAddForm);
+              setMessage("");
+            }}
           >
-            <span>↑</span> Import Excel
+            + Add Staff
           </button>
 
           <button
@@ -355,7 +308,7 @@ function Staffs() {
             onClick={handleExport}
             disabled={!staff.length}
           >
-            <span>↓</span> Export Excel
+            ↓ Export Excel
           </button>
 
           <button
@@ -368,87 +321,173 @@ function Staffs() {
         </div>
       </header>
 
-      {/* Small notification */}
       {message && (
         <div className="staff-message">
-          <span>✓</span>
           {message}
           <button onClick={() => setMessage("")}>×</button>
         </div>
       )}
 
-      {/* Overview Cards */}
-      <section className="staff-overview">
-
-        <article className="staff-overview-card total">
-          <div className="staff-card-icon">
-            <svg viewBox="0 0 24 24" fill="none">
-              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-              <circle cx="9" cy="7" r="4" />
-              <path d="M20 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-            </svg>
+      {showAddForm && (
+        <section className="staff-add-form">
+          <div className="staff-add-heading">
+            <div>
+              <h2>Add New Staff</h2>
+              <p>Enter the staff member's details.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowAddForm(false)}
+            >
+              ×
+            </button>
           </div>
 
+          <form onSubmit={handleAddStaff}>
+            <div className="staff-form-grid">
+              <label>
+                Employee ID
+                <input
+                  value={form.id}
+                  onChange={(e) =>
+                    setForm({ ...form, id: e.target.value })
+                  }
+                  placeholder="Enter employee ID"
+                />
+              </label>
+
+              <label>
+                Staff Name *
+                <input
+                  required
+                  value={form.fullName}
+                  onChange={(e) =>
+                    setForm({ ...form, fullName: e.target.value })
+                  }
+                  placeholder="Enter full name"
+                />
+              </label>
+
+              <label>
+                Designation
+                <input
+                  value={form.designation}
+                  onChange={(e) =>
+                    setForm({ ...form, designation: e.target.value })
+                  }
+                  placeholder="e.g. Assistant Professor"
+                />
+              </label>
+
+              <label>
+                Main Subject
+                <input
+                  value={form.mainSubject}
+                  onChange={(e) =>
+                    setForm({ ...form, mainSubject: e.target.value })
+                  }
+                  placeholder="e.g. Mathematics"
+                />
+              </label>
+
+              <label>
+                Other Subjects
+                <input
+                  value={form.otherSubjects}
+                  onChange={(e) =>
+                    setForm({ ...form, otherSubjects: e.target.value })
+                  }
+                  placeholder="Other subjects"
+                />
+              </label>
+
+              <label>
+                Appointment Type
+                <input
+                  value={form.appointmentType}
+                  onChange={(e) =>
+                    setForm({ ...form, appointmentType: e.target.value })
+                  }
+                  placeholder="e.g. Permanent"
+                />
+              </label>
+
+              <label>
+                Experience (Years)
+                <input
+                  type="number"
+                  min="0"
+                  value={form.experience}
+                  onChange={(e) =>
+                    setForm({ ...form, experience: e.target.value })
+                  }
+                  placeholder="Years of experience"
+                />
+              </label>
+
+              <label>
+                Maximum Periods / Week
+                <input
+                  type="number"
+                  min="0"
+                  value={form.maxPeriods}
+                  onChange={(e) =>
+                    setForm({ ...form, maxPeriods: e.target.value })
+                  }
+                  placeholder="Weekly maximum"
+                />
+              </label>
+            </div>
+
+            <div className="staff-form-actions">
+              <button type="button" onClick={() => setShowAddForm(false)}>
+                Cancel
+              </button>
+              <button type="submit">Save Staff</button>
+            </div>
+          </form>
+        </section>
+      )}
+
+      <section className="staff-overview">
+        <article className="staff-overview-card total">
           <div>
             <p>Total Staff</p>
-            <h3>{totalStaff}</h3>
+            <h3>{staff.length}</h3>
             <span>Faculty strength</span>
           </div>
         </article>
 
         <article className="staff-overview-card available">
-          <div className="staff-card-icon">
-            <svg viewBox="0 0 24 24" fill="none">
-              <circle cx="12" cy="12" r="9" />
-              <path d="m8 12 2.5 2.5L16 9" />
-            </svg>
-          </div>
-
           <div>
             <p>Staff Available</p>
-            <h3>{availableStaff}</h3>
+            <h3>{staff.length}</h3>
             <span>Recorded faculty members</span>
           </div>
         </article>
 
         <article className="staff-overview-card needed">
-          <div className="staff-card-icon">
-            <svg viewBox="0 0 24 24" fill="none">
-              <circle cx="9" cy="8" r="4" />
-              <path d="M3 21v-2a6 6 0 0 1 12 0v2M19 8v6M16 11h6" />
-            </svg>
-          </div>
-
           <div>
             <p>Staff Needed</p>
-            <h3>{totalStaffNeeded}</h3>
+            <h3>0</h3>
             <span>Additional staff required</span>
           </div>
         </article>
-
       </section>
 
-      {/* Faculty Directory */}
       <section className="staff-directory">
-
         <div className="staff-directory-header">
           <div>
             <h2>Faculty Directory</h2>
             <p>View and manage faculty information</p>
           </div>
-
-          <span className="staff-count">
-            {filteredStaff.length} Staff
-          </span>
+          <span className="staff-count">{filteredStaff.length} Staff</span>
         </div>
 
-        {/* Filters */}
         <div className="staff-filters">
-
           <div className="staff-search-box">
             <span>⌕</span>
             <input
-              type="text"
               placeholder="Search name, ID, subject..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -461,9 +500,7 @@ function Staffs() {
           >
             <option value="All">All Designations</option>
             {designations.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
+              <option key={item} value={item}>{item}</option>
             ))}
           </select>
 
@@ -473,15 +510,11 @@ function Staffs() {
           >
             <option value="All">All Appointments</option>
             {appointments.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
+              <option key={item} value={item}>{item}</option>
             ))}
           </select>
-
         </div>
 
-        {/* Table */}
         <div className="staff-table-wrapper">
           <table className="staff-table">
             <thead>
@@ -497,13 +530,10 @@ function Staffs() {
             </thead>
 
             <tbody>
-              {filteredStaff.length > 0 ? (
+              {filteredStaff.length ? (
                 filteredStaff.map((item, index) => (
                   <tr key={`${item.id}-${index}`}>
-                    <td>
-                      <span className="staff-id">{item.id}</span>
-                    </td>
-
+                    <td><span className="staff-id">{item.id}</span></td>
                     <td>
                       <div className="staff-name-cell">
                         <div className="staff-avatar">
@@ -512,22 +542,15 @@ function Staffs() {
                         <span>{item.fullName}</span>
                       </div>
                     </td>
-
                     <td>{item.designation || "—"}</td>
                     <td>{item.mainSubject || "—"}</td>
                     <td>{item.otherSubjects || "—"}</td>
-
                     <td>
                       <span className="appointment-badge">
                         {item.appointmentType || "—"}
                       </span>
                     </td>
-
-                    <td>
-                      {item.experience
-                        ? `${item.experience} years`
-                        : "—"}
-                    </td>
+                    <td>{item.experience ? `${item.experience} years` : "—"}</td>
                   </tr>
                 ))
               ) : (
@@ -535,14 +558,13 @@ function Staffs() {
                   <td colSpan="7" className="staff-empty">
                     {staff.length
                       ? "No matching faculty records found."
-                      : "No faculty data available. Import your Faculty Excel sheet to get started."}
+                      : "No staff data found. Import your Excel once from Students."}
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
-
       </section>
     </div>
   );

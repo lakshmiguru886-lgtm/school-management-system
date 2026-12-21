@@ -1,439 +1,528 @@
 
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState } from "react";
+import * as XLSX from "xlsx";
+import "./Students.css";
 
-function Schools() {
-  const [schools, setSchools] = useState([]);
-  const [schoolName, setSchoolName] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [adding, setAdding] = useState(false);
-  const [deletingId, setDeletingId] = useState(null);
+const normalize = (value) =>
+  String(value ?? "").trim().toLowerCase();
 
-  const token = localStorage.getItem('token');
-  const navigate = useNavigate();
+const numberValue = (value) => {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.max(0, number) : 0;
+};
 
-  // Fetch all schools
-  const fetchSchools = async () => {
-    try {
-      const response = await fetch(
-        'http://localhost:5000/api/schools/all',
-        {
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
-        }
-      );
+const getSectionName = (index) => {
+  let name = "";
+  let number = index + 1;
 
-      const data = await response.json();
+  while (number > 0) {
+    number--;
+    name = String.fromCharCode(65 + (number % 26)) + name;
+    number = Math.floor(number / 26);
+  }
 
-      if (response.ok) {
-        setSchools(Array.isArray(data) ? data : []);
-      } else {
-        alert(data.message || 'Unable to load schools');
-      }
-    } catch {
-      alert('Backend connection failed');
-    } finally {
-      setLoading(false);
-    }
+  return name;
+};
+
+const prepareSections = (item) => {
+  const total = item.boys + item.girls;
+  const requiredSections = Math.ceil(total / 36);
+  const sections = [...new Set(item.sections || [])];
+
+  while (sections.length < requiredSections) {
+    sections.push(getSectionName(sections.length));
+  }
+
+  return {
+    ...item,
+    total,
+    sections,
+    sectionCount: sections.length,
+  };
+};
+
+const createSummary = (classes, schoolName = "") => ({
+  schoolName,
+  classes,
+  totalBoys: classes.reduce((sum, item) => sum + item.boys, 0),
+  totalGirls: classes.reduce((sum, item) => sum + item.girls, 0),
+  totalStudents: classes.reduce((sum, item) => sum + item.total, 0),
+  totalSections: classes.reduce(
+    (sum, item) => sum + item.sectionCount,
+    0
+  ),
+});
+
+const loadSavedData = (key) => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key));
+
+    if (!saved || !Array.isArray(saved.classes)) return null;
+
+    const classes = saved.classes.map((item) =>
+      prepareSections({
+        ...item,
+        boys: numberValue(item.boys),
+        girls: numberValue(item.girls),
+        sections: item.sections || [],
+      })
+    );
+
+    return createSummary(classes, saved.schoolName || "");
+  } catch {
+    return null;
+  }
+};
+
+export default function Students() {
+  const schoolId = new URLSearchParams(window.location.search)
+    .get("school_id");
+
+  const storageKey = `school-${schoolId}-class-summary`;
+  const timetableStorageKey = `school-${schoolId}-timetable-source`;
+
+  const [data, setData] = useState(() => loadSavedData(storageKey));
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState("");
+
+  const [selectedClass, setSelectedClass] = useState("");
+  const [addBoys, setAddBoys] = useState("");
+  const [addGirls, setAddGirls] = useState("");
+
+  const saveData = (classes, schoolName) => {
+    const summary = createSummary(classes, schoolName);
+    localStorage.setItem(storageKey, JSON.stringify(summary));
+    setData(summary);
   };
 
-  useEffect(() => {
-    fetchSchools();
-  }, []);
+  // IMPORT COMPLETE EXCEL
+  const handleExcelUpload = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
 
-  // Add School
-  const handleAddSchool = async (e) => {
-    e.preventDefault();
-
-    if (!schoolName.trim()) {
-      alert('Enter school name');
+    if (!schoolId) {
+      setMessage("Please select a school first.");
       return;
     }
 
-    setAdding(true);
+    setLoading(true);
+    setMessage("");
 
     try {
-      const response = await fetch(
-        'http://localhost:5000/api/schools/add',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`
-          },
-          body: JSON.stringify({
-            school_name: schoolName.trim()
-          })
-        }
-      );
+      const buffer = await file.arrayBuffer();
 
-      const data = await response.json();
+      const workbook = XLSX.read(buffer, {
+        type: "array",
+        cellDates: false,
+      });
 
-      if (!response.ok) {
-        alert(data.message || 'Unable to add school');
-        return;
+      const findSheet = (name) => {
+        const actualName = workbook.SheetNames.find(
+          (sheet) => normalize(sheet) === normalize(name)
+        );
+
+        return actualName ? workbook.Sheets[actualName] : null;
+      };
+
+      const studentsSheet = findSheet("Students");
+      const periodsSheet = findSheet("Subject Periods");
+
+      if (!studentsSheet) {
+        throw new Error("Students sheet not found in Excel.");
       }
 
-      setSchoolName('');
-      await fetchSchools();
-      alert('School added successfully!');
+      // SAVE ALL EXCEL SHEETS FOR TIMETABLE
+      const completeExcelData = {};
 
-    } catch {
-      alert('Backend connection failed');
+      workbook.SheetNames.forEach((sheetName) => {
+        completeExcelData[sheetName] =
+          XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], {
+            defval: "",
+            raw: false,
+          });
+      });
+
+      localStorage.setItem(
+        timetableStorageKey,
+        JSON.stringify(completeExcelData)
+      );
+
+      const studentRows = XLSX.utils.sheet_to_json(studentsSheet, {
+        defval: "",
+        raw: false,
+      });
+
+      const periodRows = periodsSheet
+        ? XLSX.utils.sheet_to_json(periodsSheet, {
+            defval: "",
+            raw: false,
+          })
+        : [];
+
+      const sectionMap = new Map();
+
+      periodRows.forEach((row) => {
+        const className = String(row["Class"] ?? "").trim();
+        const group = String(
+          row["Group (Class 11–12 only)"] ?? ""
+        ).trim();
+        const section = String(row["Section"] ?? "").trim();
+
+        if (!className || !section) return;
+
+        const key = `${normalize(className)}|${normalize(group)}`;
+
+        if (!sectionMap.has(key)) {
+          sectionMap.set(key, new Set());
+        }
+
+        sectionMap.get(key).add(section);
+      });
+
+      const classes = studentRows
+        .filter((row) => String(row["Class"] ?? "").trim())
+        .map((row) => {
+          const className = String(row["Class"]).trim();
+          const group = String(
+            row["Group (Class 11–12 only)"] ?? ""
+          ).trim();
+
+          const key = `${normalize(className)}|${normalize(group)}`;
+
+          return prepareSections({
+            className,
+            group,
+            boys: numberValue(row["Boys"]),
+            girls: numberValue(row["Girls"]),
+            sections: [...(sectionMap.get(key) || [])],
+          });
+        });
+
+      if (!classes.length) {
+        throw new Error("No class records found in Students sheet.");
+      }
+
+      saveData(classes, file.name);
+      setSelectedClass(classes[0].className);
+
+      setMessage(
+        "Excel imported successfully! All sheets saved for Timetable Management."
+      );
+    } catch (error) {
+      console.error("Excel Import Error:", error);
+      setMessage(error.message || "Excel import failed.");
     } finally {
-      setAdding(false);
+      setLoading(false);
+      event.target.value = "";
     }
   };
 
-  // Delete School
-  const handleDeleteSchool = async (school) => {
+  // ADD STUDENTS
+  const handleAddStudents = (event) => {
+    event.preventDefault();
+
+    if (!data || !selectedClass) {
+      setMessage("Please select a class.");
+      return;
+    }
+
+    const boys = numberValue(addBoys);
+    const girls = numberValue(addGirls);
+
+    if (boys === 0 && girls === 0) {
+      setMessage("Enter at least one Boys or Girls count.");
+      return;
+    }
+
+    const updatedClasses = data.classes.map((item) => {
+      if (item.className !== selectedClass) return item;
+
+      return prepareSections({
+        ...item,
+        boys: item.boys + boys,
+        girls: item.girls + girls,
+      });
+    });
+
+    saveData(updatedClasses, data.schoolName);
+
+    setAddBoys("");
+    setAddGirls("");
+    setMessage("Student counts added successfully!");
+  };
+
+  // EXPORT EXCEL
+  const handleExport = () => {
+    if (!data || !data.classes.length) {
+      setMessage("No student data available to export.");
+      return;
+    }
+
+    const exportRows = data.classes.map((item, index) => ({
+      "S.No": index + 1,
+      "Class": item.className,
+      "Group": item.group || "",
+      "Boys": item.boys,
+      "Girls": item.girls,
+      "Total Students": item.total,
+      "Sections": item.sections.join(", "),
+      "Section Count": item.sectionCount,
+    }));
+
+    exportRows.push({
+      "S.No": "",
+      "Class": "TOTAL",
+      "Group": "",
+      "Boys": data.totalBoys,
+      "Girls": data.totalGirls,
+      "Total Students": data.totalStudents,
+      "Sections": "",
+      "Section Count": data.totalSections,
+    });
+
+    const worksheet = XLSX.utils.json_to_sheet(exportRows);
+    const workbook = XLSX.utils.book_new();
+
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Students");
+
+    XLSX.writeFile(
+      workbook,
+      `School_${schoolId}_Students.xlsx`
+    );
+
+    setMessage("Excel exported successfully!");
+  };
+
+  // DELETE DATA
+  const handleDelete = () => {
+    if (!data) {
+      setMessage("No imported data available to delete.");
+      return;
+    }
+
     const confirmed = window.confirm(
-      `Are you sure you want to delete "${school.school_name}"?\n\n` +
-      `The school will be removed from the database. Its existing login accounts will become unassigned, not deleted. Excel data stored in this browser will also be cleared.\n\n` +
-      `This action cannot be undone.`
+      "Delete all imported student and timetable source data for this school?"
     );
 
     if (!confirmed) return;
 
-    setDeletingId(school.school_id);
+    localStorage.removeItem(storageKey);
+    localStorage.removeItem(timetableStorageKey);
 
-    try {
-      const response = await fetch(
-        `http://localhost:5000/api/schools/${school.school_id}`,
-        {
-          method: 'DELETE',
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
-        }
-      );
+    setData(null);
+    setSelectedClass("");
+    setAddBoys("");
+    setAddGirls("");
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        alert(data.message || 'Unable to delete school');
-        return;
-      }
-
-      // Clear this school's browser data
-      localStorage.removeItem(
-        `school-${school.school_id}-class-summary`
-      );
-
-      localStorage.removeItem(
-        `school-${school.school_id}-faculty-data`
-      );
-
-      // Clear selected school if deleted
-      if (
-        localStorage.getItem('activeSchoolId') ===
-        String(school.school_id)
-      ) {
-        localStorage.removeItem('activeSchoolId');
-      }
-
-      if (
-        localStorage.getItem('selectedSchoolId') ===
-        String(school.school_id)
-      ) {
-        localStorage.removeItem('selectedSchoolId');
-      }
-
-      setSchools((previous) =>
-        previous.filter(
-          (item) => item.school_id !== school.school_id
-        )
-      );
-
-      alert('School deleted successfully!');
-
-    } catch (error) {
-      console.error('Delete school error:', error);
-      alert('Backend connection failed');
-    } finally {
-      setDeletingId(null);
-    }
+    setMessage("Imported data deleted successfully.");
   };
 
-  // Open School
-  const handleOpenSchool = (schoolId) => {
-    localStorage.setItem('activeSchoolId', String(schoolId));
-    localStorage.setItem('selectedSchoolId', String(schoolId));
+  if (!schoolId) {
+    return (
+      <div className="students-page">
+        <h2>Please select a school first.</h2>
+      </div>
+    );
+  }
 
-    navigate(`/students?school_id=${schoolId}`);
-  };
+  const classes = data?.classes || [];
 
   return (
-    <div className="dashboard-container">
-
-      {/* Page Header */}
-      <header className="dashboard-header">
+    <div className="students-page">
+      <header className="students-header">
         <div>
-          <h1>Schools Management</h1>
-          <p>Home / All Schools</p>
+          <h1>Students Overview</h1>
+          <p>Home / Students / School ID: {schoolId}</p>
+        </div>
+
+        <div className="student-header-actions">
+          <label className="excel-upload-btn">
+            📊 {loading ? "Importing..." : "Import Excel"}
+            <input
+              type="file"
+              accept=".xlsx,.xls"
+              hidden
+              disabled={loading}
+              onChange={handleExcelUpload}
+            />
+          </label>
+
+          <button
+            type="button"
+            className="export-excel-btn"
+            onClick={handleExport}
+            disabled={!data}
+          >
+            📥 Export Excel
+          </button>
+
+          <button
+            type="button"
+            className="delete-data-btn"
+            onClick={handleDelete}
+            disabled={!data}
+          >
+            🗑 Delete Data
+          </button>
         </div>
       </header>
 
-      {/* Add School Section */}
-      <section
-        className="dashboard-panel"
-        style={{
-          padding: 28,
-          borderRadius: 14,
-          marginBottom: 28
-        }}
-      >
-        <h3 style={{ marginTop: 0, marginBottom: 20 }}>
-          Add New School
-        </h3>
+      {message && (
+        <div className="import-message">{message}</div>
+      )}
 
-        <form onSubmit={handleAddSchool}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 14,
-              maxWidth: 650,
-              flexWrap: 'wrap'
-            }}
-          >
-            <input
-              type="text"
-              placeholder="Enter School Name"
-              value={schoolName}
-              onChange={(e) => setSchoolName(e.target.value)}
-              required
-              style={{
-                flex: '1 1 280px',
-                minWidth: 0,
-                padding: '13px 16px',
-                borderRadius: 9,
-                border: '1px solid #d8deeb',
-                outline: 'none',
-                fontSize: 14,
-                boxSizing: 'border-box'
-              }}
-            />
+      <h2 className="students-section-title">
+        Students Summary
+      </h2>
 
-            <button
-              type="submit"
-              disabled={adding}
-              style={{
-                padding: '13px 22px',
-                border: 'none',
-                borderRadius: 9,
-                background: '#285ca8',
-                color: '#fff',
-                fontWeight: 600,
-                cursor: adding ? 'not-allowed' : 'pointer',
-                whiteSpace: 'nowrap'
-              }}
-            >
-              {adding ? 'Adding...' : '+ Add School'}
-            </button>
-          </div>
-        </form>
-      </section>
+      <div className="student-stats">
+        <Stat title="Total Students" value={data?.totalStudents ?? 0} />
+        <Stat title="Total Classes" value={classes.length} />
+        <Stat title="Total Sections" value={data?.totalSections ?? 0} />
+        <Stat title="Total Boys" value={data?.totalBoys ?? 0} />
+        <Stat title="Total Girls" value={data?.totalGirls ?? 0} />
+      </div>
 
-      {/* All Schools Section */}
-      <section
-        className="dashboard-panel"
-        style={{
-          padding: 28,
-          borderRadius: 14
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: 12,
-            marginBottom: 24
-          }}
-        >
+      <div className="student-directory">
+        <div className="directory-header">
           <div>
-            <h3 style={{ margin: 0 }}>
-              All Schools
-            </h3>
-
-            <p
-              style={{
-                color: '#7b8495',
-                fontSize: 13,
-                margin: '6px 0 0'
-              }}
-            >
-              Manage all registered schools
-            </p>
+            <h3>➕ Add Students</h3>
+            <p>Add additional Boys and Girls counts to a class.</p>
           </div>
-
-          <span
-            style={{
-              background: '#edf3ff',
-              color: '#285ca8',
-              padding: '8px 14px',
-              borderRadius: 20,
-              fontSize: 13,
-              fontWeight: 600
-            }}
-          >
-            {schools.length} Schools
-          </span>
         </div>
 
-        {loading ? (
-          <p>Loading schools...</p>
-        ) : schools.length === 0 ? (
-          <div
-            style={{
-              textAlign: 'center',
-              padding: 45,
-              color: '#7b8495',
-              background: '#f8faff',
-              borderRadius: 12
-            }}
+        <form
+          onSubmit={handleAddStudents}
+          className="student-filters"
+        >
+          <select
+            value={selectedClass}
+            onChange={(e) => setSelectedClass(e.target.value)}
+            disabled={!classes.length}
+            required
           >
-            <div style={{ fontSize: 38, marginBottom: 10 }}>
-              🏫
-            </div>
-            <h3 style={{ color: '#34445c' }}>
-              No Schools Added
-            </h3>
-            <p>Add your first school using the form above.</p>
-          </div>
-        ) : (
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns:
-                'repeat(auto-fill, minmax(min(100%, 280px), 1fr))',
-              columnGap: 24,
-              rowGap: 24,
-              alignItems: 'stretch',
-              width: '100%'
-            }}
-          >
-            {schools.map((school) => (
-              <div
-                key={school.school_id}
-                style={{
-                  minWidth: 0,
-                  minHeight: 210,
-                  padding: 24,
-                  border: '1px solid #e5e0eb',
-                  borderRadius: 14,
-                  background: '#fff',
-                  boxShadow: '0 3px 12px rgba(0,0,0,0.06)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  boxSizing: 'border-box'
-                }}
+            <option value="">Select Class</option>
+
+            {classes.map((item, index) => (
+              <option
+                key={`${item.className}-${item.group}-${index}`}
+                value={`${item.className}|${item.group || ""}`}
               >
-                <div>
-                  <div
-                    style={{
-                      width: 48,
-                      height: 48,
-                      borderRadius: 12,
-                      background: '#edf3ff',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: 25,
-                      marginBottom: 16
-                    }}
-                  >
-                    🏫
-                  </div>
-
-                  <h3
-                    style={{
-                      margin: '0 0 8px',
-                      color: '#243b5a',
-                      fontSize: 17,
-                      fontWeight: 650,
-                      lineHeight: 1.4,
-                      overflowWrap: 'anywhere'
-                    }}
-                  >
-                    {school.school_name}
-                  </h3>
-
-                  <p
-                    style={{
-                      margin: 0,
-                      color: '#8490a3',
-                      fontSize: 13
-                    }}
-                  >
-                    School ID: {school.school_id}
-                  </p>
-                </div>
-
-                <div
-                  style={{
-                    display: 'flex',
-                    gap: 10,
-                    marginTop: 24,
-                    width: '100%'
-                  }}
-                >
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleOpenSchool(school.school_id)
-                    }
-                    style={{
-                      flex: 1,
-                      minWidth: 0,
-                      padding: '11px 10px',
-                      border: 'none',
-                      borderRadius: 8,
-                      background: '#285ca8',
-                      color: '#fff',
-                      cursor: 'pointer',
-                      fontWeight: 600,
-                      fontSize: 13
-                    }}
-                  >
-                    Open School →
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={deletingId === school.school_id}
-                    onClick={() => handleDeleteSchool(school)}
-                    style={{
-                      padding: '11px 12px',
-                      border: '1px solid #ffd5d5',
-                      borderRadius: 8,
-                      background: '#fff1f1',
-                      color: '#d93636',
-                      cursor:
-                        deletingId === school.school_id
-                          ? 'not-allowed'
-                          : 'pointer',
-                      fontWeight: 600,
-                      fontSize: 13,
-                      whiteSpace: 'nowrap'
-                    }}
-                  >
-                    {deletingId === school.school_id
-                      ? 'Deleting...'
-                      : '🗑 Delete'}
-                  </button>
-                </div>
-              </div>
+                {item.className} {item.group ? `- ${item.group}` : ""}
+              </option>
             ))}
+          </select>
+
+          <input
+            type="number"
+            min="0"
+            placeholder="Add Boys"
+            value={addBoys}
+            onChange={(e) => setAddBoys(e.target.value)}
+          />
+
+          <input
+            type="number"
+            min="0"
+            placeholder="Add Girls"
+            value={addGirls}
+            onChange={(e) => setAddGirls(e.target.value)}
+          />
+
+          <button type="submit" disabled={!classes.length}>
+            Add Students
+          </button>
+        </form>
+      </div>
+
+      <div className="student-directory">
+        <div className="directory-header">
+          <div>
+            <h3>Class-wise Students</h3>
+            <p>
+              {data
+                ? `Imported from ${data.schoolName}`
+                : "Import your school's Excel file to view class details."}
+            </p>
           </div>
-        )}
-      </section>
+        </div>
+
+        <div className="students-table-wrapper">
+          <table className="students-table">
+            <thead>
+              <tr>
+                <th>S.No</th>
+                <th>Class</th>
+                <th>Group</th>
+                <th>Boys</th>
+                <th>Girls</th>
+                <th>Total</th>
+                <th>Sections</th>
+                <th>Section Count</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {classes.length ? (
+                classes.map((item, index) => (
+                  <tr key={`${item.className}-${item.group}-${index}`}>
+                    <td>{index + 1}</td>
+                    <td>{item.className}</td>
+                    <td>{item.group || "—"}</td>
+                    <td>{item.boys}</td>
+                    <td>{item.girls}</td>
+                    <td><strong>{item.total}</strong></td>
+                    <td>{item.sections.join(", ") || "—"}</td>
+                    <td>{item.sectionCount}</td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan="8" className="empty-students">
+                    No Excel data yet. Import an Excel file to display
+                    class-wise student details.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+
+            {classes.length > 0 && (
+              <tfoot>
+                <tr>
+                  <th colSpan="3">Total</th>
+                  <th>{data.totalBoys}</th>
+                  <th>{data.totalGirls}</th>
+                  <th>{data.totalStudents}</th>
+                  <th>—</th>
+                  <th>{data.totalSections}</th>
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
+      </div>
+
+      {!data && (
+        <div className="student-directory">
+          <h3>Welcome to Student Management</h3>
+          <p>
+            Upload the school Excel workbook to automatically calculate
+            student counts, classes and sections.
+          </p>
+          <p>Each section is planned for a maximum of 36 students.</p>
+        </div>
+      )}
     </div>
   );
 }
 
-export default Schools;
+function Stat({ title, value }) {
+  return (
+    <div className="student-stat-card">
+      <div>
+        <h3>{value}</h3>
+        <p>{title}</p>
+      </div>
+    </div>
+  );
+}
