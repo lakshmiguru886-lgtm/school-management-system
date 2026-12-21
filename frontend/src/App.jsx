@@ -14,7 +14,7 @@ import Login from './pages/Login';
 import Schools from './pages/Schools';
 import Students from './pages/Students';
 import Staffs from './pages/Staffs';
-import Subjects from './pages/Subjects';
+import Subjects from './pages/Subject';
 import Timetable from './pages/Timetable';
 
 import './App.css';
