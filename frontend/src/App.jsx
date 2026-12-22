@@ -16,6 +16,7 @@ import Students from './pages/Students';
 import Staffs from './pages/Staffs';
 import Subjects from './pages/Subjects';
 import Timetable from './pages/Timetable';
+import AddLogins from './pages/AddLogins';
 
 import './App.css';
 
@@ -68,6 +69,7 @@ function AppRoutes() {
         <Route path="/staffs" element={<Staffs />} />
         <Route path="/subjects" element={<Subjects />} />
         <Route path="/timetable" element={<Timetable />} />
+        <Route path="/add-logins" element={<AddLogins />} />
       </Route>
 
       <Route path="*" element={<Navigate to="/dashboard" replace />} />

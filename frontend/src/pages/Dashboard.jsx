@@ -10,12 +10,22 @@ function Dashboard() {
   const [loading, setLoading] = useState(true);
 
   const navigate = useNavigate();
-
   const user = JSON.parse(localStorage.getItem('user') || '{}');
   const isSecretary = user.role === 'secretary';
 
   useEffect(() => {
     if (!isSecretary) {
+      const schoolId = user.school_id || user.schoolId;
+
+      if (schoolId) {
+        localStorage.setItem('activeSchoolId', String(schoolId));
+        localStorage.setItem('selectedSchoolId', String(schoolId));
+
+        navigate(`/students?school_id=${schoolId}`, { replace: true });
+      } else {
+        console.error('School ID missing in logged-in user:', user);
+      }
+
       setLoading(false);
       return;
     }
@@ -96,7 +106,7 @@ function Dashboard() {
     };
 
     fetchSchools();
-  }, [isSecretary]);
+  }, [isSecretary, user.school_id, user.schoolId, navigate]);
 
   const openSchool = (schoolId) => {
     localStorage.setItem('activeSchoolId', String(schoolId));
@@ -105,6 +115,7 @@ function Dashboard() {
     navigate(`/students?school_id=${schoolId}`);
   };
 
+  // Individual school login
   if (!isSecretary) {
     return (
       <div className="dashboard-container">
@@ -146,9 +157,9 @@ function Dashboard() {
     );
   }
 
+  // Secretary dashboard
   return (
     <div className="dashboard-container">
-
       <header className="dashboard-header">
         <div>
           <span className="dashboard-eyebrow">
@@ -169,7 +180,9 @@ function Dashboard() {
           <span className="welcome-small">
             YOUR ADMINISTRATION PANEL
           </span>
+
           <h2>Welcome back, {user.name || 'Secretary'}!</h2>
+
           <p>
             Manage and monitor all your registered schools in one place.
           </p>
@@ -184,10 +197,12 @@ function Dashboard() {
 
       <section className="school-overview">
         <div className="overview-icon">🏫</div>
+
         <div>
           <p>Total Registered Schools</p>
           <h2>{loading ? '...' : schools.length}</h2>
         </div>
+
         <div className="overview-side">
           <span className="overview-dot"></span>
           Schools Overview
@@ -200,7 +215,9 @@ function Dashboard() {
           <div>
             <p>Total Students</p>
             <h2>
-              {loading ? '...' : totalStudents.toLocaleString('en-IN')}
+              {loading
+                ? '...'
+                : totalStudents.toLocaleString('en-IN')}
             </h2>
           </div>
         </div>
@@ -210,19 +227,22 @@ function Dashboard() {
           <div>
             <p>Total Staff</p>
             <h2>
-              {loading ? '...' : totalStaff.toLocaleString('en-IN')}
+              {loading
+                ? '...'
+                : totalStaff.toLocaleString('en-IN')}
             </h2>
           </div>
         </div>
       </div>
 
       <section className="dashboard-panel schools-panel">
-
         <div className="panel-header">
           <div>
             <span className="section-eyebrow">INSTITUTIONS</span>
             <h3>All Schools</h3>
-            <p>Access and manage your registered institutions.</p>
+            <p>
+              Access and manage your registered institutions.
+            </p>
           </div>
 
           <NavLink to="/schools" className="view-schools-btn">
@@ -251,9 +271,13 @@ function Dashboard() {
         ) : (
           <div className="school-cards-grid">
             {schools.map((school, index) => (
-              <article className="school-card" key={school.school_id}>
-
-                <div className={`school-card-top school-color-${index % 4}`}>
+              <article
+                className="school-card"
+                key={school.school_id}
+              >
+                <div
+                  className={`school-card-top school-color-${index % 4}`}
+                >
                   <div className="school-card-icon">🏫</div>
 
                   <span className="school-active-badge">
@@ -262,7 +286,6 @@ function Dashboard() {
                 </div>
 
                 <div className="school-card-body">
-
                   <span className="school-number">
                     SCHOOL {String(index + 1).padStart(2, '0')}
                   </span>
@@ -277,9 +300,12 @@ function Dashboard() {
 
                   <div className="school-management-label">
                     <span className="management-icon">🎓</span>
+
                     <div>
                       <strong>Student Management</strong>
-                      <small>Manage school students and records</small>
+                      <small>
+                        Manage school students and records
+                      </small>
                     </div>
                   </div>
 
@@ -289,15 +315,12 @@ function Dashboard() {
                   >
                     Open School <span>→</span>
                   </button>
-
                 </div>
               </article>
             ))}
           </div>
         )}
-
       </section>
-
     </div>
   );
 }

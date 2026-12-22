@@ -4,12 +4,10 @@ import "./Sidebar.css";
 
 function Sidebar() {
   const location = useLocation();
-
   const user = JSON.parse(localStorage.getItem("user") || "{}");
 
   const isSecretary = user.role === "secretary";
 
-  // Check whether user is inside a school module
   const schoolPaths = [
     "/students",
     "/staffs",
@@ -19,21 +17,20 @@ function Sidebar() {
     "/add-logins"
   ];
 
+  const hasSelectedSchool = Boolean(
+    localStorage.getItem("activeSchoolId") ||
+    localStorage.getItem("selectedSchoolId")
+  );
+
   const isInsideSchool =
-    schoolPaths.some((path) =>
-      location.pathname.startsWith(path)
-    ) ||
-    (
-      Boolean(
-        localStorage.getItem("activeSchoolId") ||
-        localStorage.getItem("selectedSchoolId")
-      ) &&
-      location.pathname === "/dashboard"
-    );
+    schoolPaths.some(path => location.pathname.startsWith(path)) ||
+    (isSecretary && hasSelectedSchool &&
+      location.pathname === "/dashboard");
 
   const secretaryLinks = [
     { to: "/dashboard", label: "Dashboard", icon: "⌂" },
-    { to: "/schools", label: "All Schools", icon: "▦" }
+    { to: "/schools", label: "All Schools", icon: "▦" },
+    { to: "/add-logins", label: "All Logins", icon: "♙" }
   ];
 
   const schoolLinks = [
@@ -57,7 +54,6 @@ function Sidebar() {
 
   return (
     <aside className="sidebar">
-
       <NavLink className="sidebar-brand" to="/dashboard">
         <span className="brand-mark">S</span>
         <span>
@@ -92,7 +88,6 @@ function Sidebar() {
       <div className="sidebar-footer">
         School management made simple
       </div>
-
     </aside>
   );
 }
