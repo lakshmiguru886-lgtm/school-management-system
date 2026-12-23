@@ -8,69 +8,17 @@ const crypto = require('crypto');
 
 const SECRET_KEY = 'school_secret_key';
 
-const allowedRoles = [
-    'secretary',
-    'principal',
+const schoolRoles = [
     'coordinator',
     'vice principal',
     'hod',
     'office staff'
 ];
 
-// LOGIN
-router.post('/login', (req, res) => {
-    const email = String(req.body.email || '').trim().toLowerCase();
-    const password = String(req.body.password || '');
-
-    db.query(
-        'SELECT * FROM users WHERE email = ?',
-        [email],
-        async (err, results) => {
-            if (err) {
-                return res.status(500).json({ message: err.message });
-            }
-
-            if (!results.length) {
-                return res.status(401).json({
-                    message: 'Invalid email or password'
-                });
-            }
-
-            try {
-                const user = results[0];
-                const valid = await bcrypt.compare(password, user.password);
-
-                if (!valid) {
-                    return res.status(401).json({
-                        message: 'Invalid email or password'
-                    });
-                }
-
-                const token = jwt.sign({
-                    user_id: user.user_id,
-                    role: user.role,
-                    school_id: user.school_id
-                }, SECRET_KEY, { expiresIn: '1d' });
-
-                return res.json({
-                    message: 'Login successful',
-                    token,
-                    user: {
-                        user_id: user.user_id,
-                        name: user.name,
-                        email: user.email,
-                        role: user.role,
-                        school_id: user.school_id
-                    }
-                });
-            } catch (error) {
-                return res.status(500).json({
-                    message: error.message
-                });
-            }
-        }
-    );
-});
+const adminRoles = [
+    'secretary',
+    'principal'
+];
 
 // VERIFY TOKEN
 const verifyToken = (req, res, next) => {
@@ -95,6 +43,70 @@ const verifyToken = (req, res, next) => {
     }
 };
 
+// LOGIN
+router.post('/login', (req, res) => {
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const password = String(req.body.password || '');
+
+    db.query(
+        'SELECT * FROM users WHERE email = ?',
+        [email],
+        async (err, results) => {
+            if (err) {
+                return res.status(500).json({
+                    message: err.message
+                });
+            }
+
+            if (!results.length) {
+                return res.status(401).json({
+                    message: 'Invalid email or password'
+                });
+            }
+
+            try {
+                const user = results[0];
+
+                const valid = await bcrypt.compare(
+                    password,
+                    user.password
+                );
+
+                if (!valid) {
+                    return res.status(401).json({
+                        message: 'Invalid email or password'
+                    });
+                }
+
+                const token = jwt.sign({
+                    user_id: user.user_id,
+                    role: user.role,
+                    school_id: user.school_id
+                }, SECRET_KEY, {
+                    expiresIn: '1d'
+                });
+
+                return res.json({
+                    message: 'Login successful',
+                    token,
+                    user: {
+                        user_id: user.user_id,
+                        name: user.name,
+                        email: user.email,
+                        role: user.role,
+                        school_id: user.school_id
+                    }
+                });
+
+            } catch (error) {
+                return res.status(500).json({
+                    message: error.message
+                });
+            }
+        }
+    );
+});
+
 // CREATE LOGIN
 router.post('/add-user', verifyToken, async (req, res) => {
     try {
@@ -107,108 +119,162 @@ router.post('/add-user', verifyToken, async (req, res) => {
             password
         } = req.body;
 
-        const normalizedRole = String(role || '').trim().toLowerCase();
+        const normalizedName = String(name || '').trim();
         const normalizedEmail = String(email || '').trim().toLowerCase();
+        const normalizedRole = String(role || '').trim().toLowerCase();
 
-        if (!String(name || '').trim() || !normalizedEmail || !normalizedRole) {
+        if (!normalizedName || !normalizedEmail || !normalizedRole) {
             return res.status(400).json({
                 message: 'Name, email and role are required'
             });
         }
 
-        if (!allowedRoles.includes(normalizedRole)) {
-            return res.status(400).json({
-                message: 'Invalid role'
-            });
-        }
-
         let finalSchoolId;
 
-        if (req.user.role === 'secretary') {
-            if (normalizedRole === 'secretary') {
-                finalSchoolId = null;
-            } else {
-                finalSchoolId = Number(school_id);
-
-                if (!Number.isInteger(finalSchoolId) || finalSchoolId <= 0) {
-                    return res.status(400).json({
-                        message: 'Please select a valid school'
-                    });
-                }
+        // SUPER ADMIN
+        if (req.user.role === 'super_admin') {
+            if (!adminRoles.includes(normalizedRole)) {
+                return res.status(403).json({
+                    message: 'Super Admin can create only Secretary and Principal logins'
+                });
             }
-        } else {
-            // School users can only create accounts for their own school.
+
+            finalSchoolId = Number(school_id);
+
+            if (!Number.isInteger(finalSchoolId) || finalSchoolId <= 0) {
+                return res.status(400).json({
+                    message: 'Please select a school'
+                });
+            }
+        }
+
+        // PRINCIPAL
+        else if (req.user.role === 'principal') {
+            if (!schoolRoles.includes(normalizedRole)) {
+                return res.status(403).json({
+                    message: 'Principal can create only school staff logins'
+                });
+            }
+
             if (!req.user.school_id) {
                 return res.status(403).json({
                     message: 'Your account is not assigned to a school'
                 });
             }
 
-            if (normalizedRole === 'secretary') {
-                return res.status(403).json({
-                    message: 'School users cannot create secretary accounts'
-                });
-            }
-
             finalSchoolId = Number(req.user.school_id);
         }
 
-        let finalPassword;
-
-        if (passwordMode === 'manual') {
-            finalPassword = String(password || '');
-
-            if (finalPassword.length < 8) {
-                return res.status(400).json({
-                    message: 'Password must contain at least 8 characters'
-                });
-            }
-        } else if (passwordMode === 'auto' || !passwordMode) {
-            finalPassword = crypto.randomBytes(9).toString('base64url');
-        } else {
-            return res.status(400).json({
-                message: 'Invalid password mode'
+        // SECRETARY AND OTHER ROLES
+        else {
+            return res.status(403).json({
+                message: 'You do not have permission to create logins'
             });
         }
 
-        const hashedPassword = await bcrypt.hash(finalPassword, 10);
-
-        const sql = `
-            INSERT INTO users
-            (name, email, password, role, school_id)
-            VALUES (?, ?, ?, ?, ?)
-        `;
-
+        // CHECK SCHOOL EXISTS
         db.query(
-            sql,
-            [
-                String(name).trim(),
-                normalizedEmail,
-                hashedPassword,
-                normalizedRole,
-                finalSchoolId
-            ],
-            (err, result) => {
-                if (err) {
-                    if (err.code === 'ER_DUP_ENTRY') {
-                        return res.status(409).json({
-                            message: 'Email already exists'
-                        });
-                    }
-
+            'SELECT school_id FROM schools WHERE school_id = ?',
+            [finalSchoolId],
+            async (schoolErr, schoolResults) => {
+                if (schoolErr) {
                     return res.status(500).json({
-                        message: err.message
+                        message: schoolErr.message
                     });
                 }
 
-                return res.status(201).json({
-                    message: 'Login created successfully',
-                    user_id: result.insertId,
-                    email: normalizedEmail,
-                    temporaryPassword: finalPassword
-                });
+                if (!schoolResults.length) {
+                    return res.status(404).json({
+                        message: 'Selected school not found'
+                    });
+                }
+
+                try {
+                    let finalPassword;
+
+                    if (passwordMode === 'manual') {
+                        finalPassword = String(password || '');
+
+                        if (finalPassword.length < 8) {
+                            return res.status(400).json({
+                                message: 'Password must contain at least 8 characters'
+                            });
+                        }
+                    } else if (passwordMode === 'auto' || !passwordMode) {
+                        finalPassword = crypto.randomBytes(9).toString('base64url');
+                    } else {
+                        return res.status(400).json({
+                            message: 'Invalid password mode'
+                        });
+                    }
+
+                    const hashedPassword = await bcrypt.hash(
+                        finalPassword,
+                        10
+                    );
+
+                    // user_id is not AUTO_INCREMENT in the current database.
+                    db.query(
+                        'SELECT COALESCE(MAX(user_id), 0) + 1 AS nextId FROM users',
+                        (idErr, idResults) => {
+                            if (idErr) {
+                                return res.status(500).json({
+                                    message: idErr.message
+                                });
+                            }
+
+                            const nextId = idResults[0].nextId;
+
+                            const sql = `
+                                INSERT INTO users
+                                (user_id, name, email, password, role, school_id)
+                                VALUES (?, ?, ?, ?, ?, ?)
+                            `;
+
+                            db.query(
+                                sql,
+                                [
+                                    nextId,
+                                    normalizedName,
+                                    normalizedEmail,
+                                    hashedPassword,
+                                    normalizedRole,
+                                    finalSchoolId
+                                ],
+                                (err) => {
+                                    if (err) {
+                                        if (err.code === 'ER_DUP_ENTRY') {
+                                            return res.status(409).json({
+                                                message: 'Email already exists'
+                                            });
+                                        }
+
+                                        return res.status(500).json({
+                                            message: err.message
+                                        });
+                                    }
+
+                                    return res.status(201).json({
+                                        message: 'Login created successfully',
+                                        user_id: nextId,
+                                        email: normalizedEmail,
+                                        role: normalizedRole,
+                                        school_id: finalSchoolId,
+                                        temporaryPassword: finalPassword
+                                    });
+                                }
+                            );
+                        }
+                    );
+
+                } catch (error) {
+                    return res.status(500).json({
+                        message: error.message
+                    });
+                }
             }
         );
+
     } catch (error) {
         return res.status(500).json({
             message: error.message
@@ -232,7 +298,9 @@ router.get('/users', verifyToken, (req, res) => {
 
     const params = [];
 
-    if (req.user.role !== 'secretary') {
+    if (req.user.role === 'super_admin') {
+        // Super Admin can view every login.
+    } else if (req.user.role === 'principal') {
         if (!req.user.school_id) {
             return res.status(403).json({
                 message: 'Your account is not assigned to a school'
@@ -241,6 +309,11 @@ router.get('/users', verifyToken, (req, res) => {
 
         sql += ' WHERE u.school_id = ?';
         params.push(Number(req.user.school_id));
+
+    } else {
+        return res.status(403).json({
+            message: 'You do not have permission to view login accounts'
+        });
     }
 
     sql += ' ORDER BY u.role, u.name';
@@ -275,16 +348,27 @@ router.delete('/users/:id', verifyToken, (req, res) => {
     let sql = 'DELETE FROM users WHERE user_id = ?';
     const params = [userId];
 
-    if (req.user.role !== 'secretary') {
+    if (req.user.role === 'super_admin') {
+        // Super Admin can delete any other login.
+
+    } else if (req.user.role === 'principal') {
         if (!req.user.school_id) {
             return res.status(403).json({
                 message: 'Your account is not assigned to a school'
             });
         }
 
-        // Only delete accounts belonging to the logged-in user's school.
-        sql += ' AND school_id = ?';
+        sql += `
+            AND school_id = ?
+            AND role NOT IN ('super_admin', 'secretary', 'principal')
+        `;
+
         params.push(Number(req.user.school_id));
+
+    } else {
+        return res.status(403).json({
+            message: 'You do not have permission to delete login accounts'
+        });
     }
 
     db.query(sql, params, (err, result) => {

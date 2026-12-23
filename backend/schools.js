@@ -4,50 +4,53 @@ const router = express.Router();
 const db = require('./db');
 const jwt = require('jsonwebtoken');
 
-// Verify login token
+const SECRET_KEY = 'school_secret_key';
+
+// VERIFY TOKEN
 const verifyToken = (req, res, next) => {
     const token = req.headers.authorization?.split(' ')[1];
 
     if (!token) {
-        return res.status(401).json({ message: 'Token required' });
+        return res.status(401).json({
+            message: 'Token required'
+        });
     }
 
     try {
-        req.user = jwt.verify(token, 'school_secret_key');
+        req.user = jwt.verify(token, SECRET_KEY);
         next();
     } catch (err) {
-        return res.status(401).json({ message: 'Invalid token' });
+        return res.status(401).json({
+            message: 'Invalid or expired token'
+        });
     }
 };
 
-// Secretary access only
-const secretaryOnly = (req, res, next) => {
-    if (req.user.role !== 'secretary') {
+// SUPER ADMIN ONLY
+const superAdminOnly = (req, res, next) => {
+    if (req.user.role !== 'super_admin') {
         return res.status(403).json({
-            message: 'Secretary access only'
+            message: 'Super Admin access only'
         });
     }
+
     next();
 };
 
-// Add new school
-router.post('/add', verifyToken, secretaryOnly, (req, res) => {
-    const { school_name, address } = req.body;
+// ADD SCHOOL - SUPER ADMIN ONLY
+router.post('/add', verifyToken, superAdminOnly, (req, res) => {
+    const schoolName = String(req.body.school_name || '').trim();
+    const address = req.body.address || null;
 
-    if (!school_name || !school_name.trim()) {
+    if (!schoolName) {
         return res.status(400).json({
             message: 'School name required'
         });
     }
 
-    const sql = `
-        INSERT INTO schools (school_name, address)
-        VALUES (?, ?)
-    `;
-
     db.query(
-        sql,
-        [school_name.trim(), address || null],
+        'INSERT INTO schools (school_name, address) VALUES (?, ?)',
+        [schoolName, address],
         (err, result) => {
             if (err) {
                 return res.status(500).json({
@@ -55,7 +58,7 @@ router.post('/add', verifyToken, secretaryOnly, (req, res) => {
                 });
             }
 
-            res.status(201).json({
+            return res.status(201).json({
                 message: 'School added successfully',
                 school_id: result.insertId
             });
@@ -63,24 +66,55 @@ router.post('/add', verifyToken, secretaryOnly, (req, res) => {
     );
 });
 
-// View all schools
-router.get('/all', verifyToken, secretaryOnly, (req, res) => {
-    db.query(
-        'SELECT * FROM schools ORDER BY school_id DESC',
-        (err, results) => {
-            if (err) {
-                return res.status(500).json({
-                    message: err.message
-                });
-            }
+// VIEW SCHOOLS
+router.get('/all', verifyToken, (req, res) => {
+    let sql;
+    let params = [];
 
-            res.json(results);
+    if (
+        req.user.role === 'super_admin' ||
+        req.user.role === 'secretary'
+    ) {
+        // Super Admin and Secretary can view ALL schools.
+        sql = `
+            SELECT *
+            FROM schools
+            ORDER BY school_id DESC
+        `;
+    } else if (req.user.role === 'principal') {
+        // Principal can view only their own school.
+        if (!req.user.school_id) {
+            return res.status(403).json({
+                message: 'Your account is not assigned to a school'
+            });
         }
-    );
+
+        sql = `
+            SELECT *
+            FROM schools
+            WHERE school_id = ?
+        `;
+
+        params = [Number(req.user.school_id)];
+    } else {
+        return res.status(403).json({
+            message: 'Access denied'
+        });
+    }
+
+    db.query(sql, params, (err, results) => {
+        if (err) {
+            return res.status(500).json({
+                message: err.message
+            });
+        }
+
+        return res.json(results);
+    });
 });
 
-// Delete school and related login accounts
-router.delete('/delete/:id', verifyToken, secretaryOnly, (req, res) => {
+// DELETE SCHOOL - SUPER ADMIN ONLY
+router.delete('/delete/:id', verifyToken, superAdminOnly, (req, res) => {
     const schoolId = Number(req.params.id);
 
     if (!Number.isInteger(schoolId) || schoolId <= 0) {
@@ -137,8 +171,8 @@ router.delete('/delete/:id', verifyToken, secretaryOnly, (req, res) => {
                                 });
                             }
 
-                            res.json({
-                                message: 'School and its login accounts deleted successfully'
+                            return res.json({
+                                message: 'School deleted successfully'
                             });
                         });
                     }

@@ -10,103 +10,130 @@ function Dashboard() {
   const [loading, setLoading] = useState(true);
 
   const navigate = useNavigate();
+
   const user = JSON.parse(localStorage.getItem('user') || '{}');
+
+  const isSuperAdmin = user.role === 'super_admin';
   const isSecretary = user.role === 'secretary';
+  const isPrincipal = user.role === 'principal';
 
   useEffect(() => {
-    if (!isSecretary) {
+    // Super Admin Dashboard
+    if (isSuperAdmin) {
+      setLoading(false);
+      return;
+    }
+
+    // Principal - Open own school
+    if (isPrincipal) {
       const schoolId = user.school_id || user.schoolId;
 
       if (schoolId) {
         localStorage.setItem('activeSchoolId', String(schoolId));
         localStorage.setItem('selectedSchoolId', String(schoolId));
 
-        navigate(`/students?school_id=${schoolId}`, { replace: true });
+        navigate(`/students?school_id=${schoolId}`, {
+          replace: true
+        });
       } else {
-        console.error('School ID missing in logged-in user:', user);
+        console.error('School ID missing:', user);
       }
 
       setLoading(false);
       return;
     }
 
-    const fetchSchools = async () => {
-      try {
-        const response = await fetch(
-          'http://localhost:5000/api/schools/all',
-          {
-            headers: {
-              Authorization: `Bearer ${localStorage.getItem('token')}`
-            }
-          }
-        );
-
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.message || 'Unable to load schools');
-        }
-
-        const schoolList = Array.isArray(data) ? data : [];
-        setSchools(schoolList);
-
-        let studentCount = 0;
-        let staffCount = 0;
-
-        schoolList.forEach((school) => {
-          const schoolId = school.school_id;
-
-          try {
-            const studentData = JSON.parse(
-              localStorage.getItem(
-                `school-${schoolId}-class-summary`
-              ) || 'null'
-            );
-
-            if (studentData) {
-              if (typeof studentData.totalStudents === 'number') {
-                studentCount += studentData.totalStudents;
-              } else if (Array.isArray(studentData.classes)) {
-                studentCount += studentData.classes.reduce(
-                  (sum, item) =>
-                    sum +
-                    (Number(item.boys) || 0) +
-                    (Number(item.girls) || 0),
-                  0
-                );
+    // Secretary Dashboard
+    if (isSecretary) {
+      const fetchSchools = async () => {
+        try {
+          const response = await fetch(
+            'http://localhost:5000/api/schools/all',
+            {
+              headers: {
+                Authorization: `Bearer ${localStorage.getItem('token')}`
               }
             }
-          } catch (error) {
-            console.error('Student count error:', error);
+          );
+
+          const data = await response.json();
+
+          if (!response.ok) {
+            throw new Error(data.message || 'Unable to load schools');
           }
 
-          try {
-            const facultyData = JSON.parse(
-              localStorage.getItem(
-                `school-${schoolId}-faculty-data`
-              ) || '[]'
-            );
+          const schoolList = Array.isArray(data) ? data : [];
 
-            if (Array.isArray(facultyData)) {
-              staffCount += facultyData.length;
+          setSchools(schoolList);
+
+          let studentCount = 0;
+          let staffCount = 0;
+
+          schoolList.forEach((school) => {
+            const schoolId = school.school_id;
+
+            try {
+              const studentData = JSON.parse(
+                localStorage.getItem(
+                  `school-${schoolId}-class-summary`
+                ) || 'null'
+              );
+
+              if (studentData) {
+                if (typeof studentData.totalStudents === 'number') {
+                  studentCount += studentData.totalStudents;
+                } else if (Array.isArray(studentData.classes)) {
+                  studentCount += studentData.classes.reduce(
+                    (sum, item) =>
+                      sum +
+                      (Number(item.boys) || 0) +
+                      (Number(item.girls) || 0),
+                    0
+                  );
+                }
+              }
+            } catch (error) {
+              console.error('Student count error:', error);
             }
-          } catch (error) {
-            console.error('Staff count error:', error);
-          }
-        });
 
-        setTotalStudents(studentCount);
-        setTotalStaff(staffCount);
+            try {
+              const facultyData = JSON.parse(
+                localStorage.getItem(
+                  `school-${schoolId}-faculty-data`
+                ) || '[]'
+              );
 
-      } catch (error) {
-        console.error('Dashboard loading error:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
+              if (Array.isArray(facultyData)) {
+                staffCount += facultyData.length;
+              }
+            } catch (error) {
+              console.error('Staff count error:', error);
+            }
+          });
 
-    fetchSchools();
-  }, [isSecretary, user.school_id, user.schoolId, navigate]);
+          setTotalStudents(studentCount);
+          setTotalStaff(staffCount);
+
+        } catch (error) {
+          console.error('Dashboard loading error:', error);
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      fetchSchools();
+    } else {
+      setLoading(false);
+    }
+
+  }, [
+    isSuperAdmin,
+    isSecretary,
+    isPrincipal,
+    user.school_id,
+    user.schoolId,
+    navigate
+  ]);
 
   const openSchool = (schoolId) => {
     localStorage.setItem('activeSchoolId', String(schoolId));
@@ -115,15 +142,157 @@ function Dashboard() {
     navigate(`/students?school_id=${schoolId}`);
   };
 
-  // Individual school login
-  if (!isSecretary) {
+  // =====================================
+  // SUPER ADMIN DASHBOARD
+  // =====================================
+
+  if (isSuperAdmin) {
     return (
       <div className="dashboard-container">
+
+        <header className="dashboard-header">
+          <div>
+            <span className="dashboard-eyebrow">
+              SYSTEM ADMINISTRATION
+            </span>
+
+            <h1>Super Admin Dashboard</h1>
+            <p>Home / Dashboard</p>
+          </div>
+
+          <div className="dashboard-header-badge">
+            <span className="header-badge-dot"></span>
+            Super Admin Account
+          </div>
+        </header>
+
+        <section className="dashboard-welcome">
+          <div className="welcome-content">
+            <span className="welcome-small">
+              SCHOOLFLOW ADMINISTRATION
+            </span>
+
+            <h2>
+              Welcome back, {user.name || 'Super Admin'}!
+            </h2>
+
+            <p>
+              Manage schools and user accounts from one place.
+            </p>
+          </div>
+        </section>
+
+        <div className="summary-grid">
+
+          <div className="summary-card">
+            <div className="summary-icon blue">🏫</div>
+
+            <div>
+              <p>School Management</p>
+              <h2>Schools</h2>
+            </div>
+          </div>
+
+          <div className="summary-card">
+            <div className="summary-icon orange">👥</div>
+
+            <div>
+              <p>User Management</p>
+              <h2>Logins</h2>
+            </div>
+          </div>
+
+        </div>
+
+        <section className="dashboard-panel schools-panel">
+
+          <div className="panel-header">
+            <div>
+              <span className="section-eyebrow">
+                ADMINISTRATION
+              </span>
+
+              <h3>Quick Actions</h3>
+
+              <p>
+                Manage registered schools and their login accounts.
+              </p>
+            </div>
+          </div>
+
+          <div className="school-cards-grid">
+
+            <article className="school-card">
+              <div className="school-card-top school-color-0">
+                <div className="school-card-icon">🏫</div>
+              </div>
+
+              <div className="school-card-body">
+                <span className="school-number">
+                  SCHOOL MANAGEMENT
+                </span>
+
+                <h3>Manage Schools</h3>
+
+                <p>
+                  Create new schools and manage existing institutions.
+                </p>
+
+                <button
+                  className="open-school-btn"
+                  onClick={() => navigate('/schools')}
+                >
+                  Open Schools <span>→</span>
+                </button>
+              </div>
+            </article>
+
+            <article className="school-card">
+              <div className="school-card-top school-color-1">
+                <div className="school-card-icon">👥</div>
+              </div>
+
+              <div className="school-card-body">
+                <span className="school-number">
+                  USER MANAGEMENT
+                </span>
+
+                <h3>Manage Logins</h3>
+
+                <p>
+                  Create and manage Secretary and Principal accounts.
+                </p>
+
+                <button
+                  className="open-school-btn"
+                  onClick={() => navigate('/add-logins')}
+                >
+                  Open Logins <span>→</span>
+                </button>
+              </div>
+            </article>
+
+          </div>
+        </section>
+
+      </div>
+    );
+  }
+
+  // =====================================
+  // PRINCIPAL DASHBOARD
+  // =====================================
+
+  if (isPrincipal) {
+    return (
+      <div className="dashboard-container">
+
         <header className="dashboard-header">
           <div>
             <span className="dashboard-eyebrow">
               SCHOOL ADMINISTRATION
             </span>
+
             <h1>School Dashboard</h1>
             <p>Home / Dashboard</p>
           </div>
@@ -131,14 +300,19 @@ function Dashboard() {
 
         <section className="dashboard-welcome">
           <div>
-            <h2>Welcome back, {user.name || 'User'}!</h2>
+            <h2>
+              Welcome back, {user.name || 'Principal'}!
+            </h2>
+
             <p>Your school dashboard is ready.</p>
           </div>
         </section>
 
         <div className="summary-grid">
+
           <div className="summary-card">
             <div className="summary-icon blue">🎓</div>
+
             <div>
               <p>Total Students</p>
               <h2>--</h2>
@@ -147,24 +321,32 @@ function Dashboard() {
 
           <div className="summary-card">
             <div className="summary-icon orange">👨‍🏫</div>
+
             <div>
               <p>Total Staff</p>
               <h2>--</h2>
             </div>
           </div>
+
         </div>
+
       </div>
     );
   }
 
-  // Secretary dashboard
+  // =====================================
+  // SECRETARY DASHBOARD
+  // =====================================
+
   return (
     <div className="dashboard-container">
+
       <header className="dashboard-header">
         <div>
           <span className="dashboard-eyebrow">
             SCHOOL ADMINISTRATION
           </span>
+
           <h1>Schools Management</h1>
           <p>Home / All Schools</p>
         </div>
@@ -176,26 +358,31 @@ function Dashboard() {
       </header>
 
       <section className="dashboard-welcome">
+
         <div className="welcome-content">
           <span className="welcome-small">
             YOUR ADMINISTRATION PANEL
           </span>
 
-          <h2>Welcome back, {user.name || 'Secretary'}!</h2>
+          <h2>
+            Welcome back, {user.name || 'Secretary'}!
+          </h2>
 
           <p>
-            Manage and monitor all your registered schools in one place.
+            Monitor your assigned schools and their academic information.
           </p>
         </div>
 
         <div className="welcome-action">
           <button onClick={() => navigate('/schools')}>
-            <span>+</span> Add New School
+            View Schools →
           </button>
         </div>
+
       </section>
 
       <section className="school-overview">
+
         <div className="overview-icon">🏫</div>
 
         <div>
@@ -207,13 +394,17 @@ function Dashboard() {
           <span className="overview-dot"></span>
           Schools Overview
         </div>
+
       </section>
 
       <div className="summary-grid">
+
         <div className="summary-card">
           <div className="summary-icon blue">🎓</div>
+
           <div>
             <p>Total Students</p>
+
             <h2>
               {loading
                 ? '...'
@@ -224,8 +415,10 @@ function Dashboard() {
 
         <div className="summary-card">
           <div className="summary-icon orange">👨‍🏫</div>
+
           <div>
             <p>Total Staff</p>
+
             <h2>
               {loading
                 ? '...'
@@ -233,59 +426,73 @@ function Dashboard() {
             </h2>
           </div>
         </div>
+
       </div>
 
       <section className="dashboard-panel schools-panel">
+
         <div className="panel-header">
+
           <div>
-            <span className="section-eyebrow">INSTITUTIONS</span>
-            <h3>All Schools</h3>
+            <span className="section-eyebrow">
+              INSTITUTIONS
+            </span>
+
+            <h3>Assigned Schools</h3>
+
             <p>
-              Access and manage your registered institutions.
+              View and monitor your assigned institutions.
             </p>
           </div>
 
           <NavLink to="/schools" className="view-schools-btn">
-            Manage Schools →
+            View Schools →
           </NavLink>
+
         </div>
 
         {loading ? (
+
           <div className="empty-message">
             <div className="loading-spinner"></div>
             <p>Loading schools...</p>
           </div>
+
         ) : schools.length === 0 ? (
+
           <div className="empty-message">
             <div className="empty-icon">🏫</div>
-            <h3>No Schools Added Yet</h3>
-            <p>Add your first school to get started.</p>
 
-            <button
-              className="empty-add-btn"
-              onClick={() => navigate('/schools')}
-            >
-              + Add School
-            </button>
+            <h3>No Schools Available</h3>
+
+            <p>
+              No schools are currently assigned to your account.
+            </p>
           </div>
+
         ) : (
+
           <div className="school-cards-grid">
+
             {schools.map((school, index) => (
+
               <article
                 className="school-card"
                 key={school.school_id}
               >
+
                 <div
                   className={`school-card-top school-color-${index % 4}`}
                 >
                   <div className="school-card-icon">🏫</div>
 
                   <span className="school-active-badge">
-                    <span></span> Active
+                    <span></span> Assigned
                   </span>
                 </div>
 
                 <div className="school-card-body">
+
                   <span className="school-number">
                     SCHOOL {String(index + 1).padStart(2, '0')}
                   </span>
@@ -302,9 +509,10 @@ function Dashboard() {
                     <span className="management-icon">🎓</span>
 
                     <div>
-                      <strong>Student Management</strong>
+                      <strong>School Information</strong>
+
                       <small>
-                        Manage school students and records
+                        View school records and academic details
                       </small>
                     </div>
                   </div>
@@ -313,14 +521,21 @@ function Dashboard() {
                     className="open-school-btn"
                     onClick={() => openSchool(school.school_id)}
                   >
-                    Open School <span>→</span>
+                    View School <span>→</span>
                   </button>
+
                 </div>
+
               </article>
+
             ))}
+
           </div>
+
         )}
+
       </section>
+
     </div>
   );
 }

@@ -6,15 +6,16 @@ function Sidebar() {
   const location = useLocation();
   const user = JSON.parse(localStorage.getItem("user") || "{}");
 
+  const isSuperAdmin = user.role === "super_admin";
   const isSecretary = user.role === "secretary";
+  const isPrincipal = user.role === "principal";
 
   const schoolPaths = [
     "/students",
     "/staffs",
     "/subjects",
     "/timetable",
-    "/school-profile",
-    "/add-logins"
+    "/school-profile"
   ];
 
   const hasSelectedSchool = Boolean(
@@ -24,20 +25,32 @@ function Sidebar() {
 
   const isInsideSchool =
     schoolPaths.some(path => location.pathname.startsWith(path)) ||
-    (isSecretary && hasSelectedSchool &&
+    (isSecretary &&
+      hasSelectedSchool &&
       location.pathname === "/dashboard");
+
+  const superAdminLinks = [
+    { to: "/dashboard", label: "Dashboard", icon: "⌂" },
+    { to: "/schools", label: "Manage Schools", icon: "▦" },
+    { to: "/add-logins", label: "Manage Logins", icon: "♙" }
+  ];
 
   const secretaryLinks = [
     { to: "/dashboard", label: "Dashboard", icon: "⌂" },
-    { to: "/schools", label: "All Schools", icon: "▦" },
-    { to: "/add-logins", label: "All Logins", icon: "♙" }
+    { to: "/schools", label: "All Schools", icon: "▦" }
   ];
 
-  const schoolLinks = [
-    ...(isSecretary
-      ? [{ to: "/schools", label: "All Schools", icon: "▦" }]
-      : []),
+  const secretarySchoolLinks = [
+    { to: "/schools", label: "All Schools", icon: "▦" },
+    { to: "/dashboard", label: "Dashboard", icon: "⌂" },
+    { to: "/students", label: "Students", icon: "♙" },
+    { to: "/staffs", label: "Staffing", icon: "♧" },
+    { to: "/subjects", label: "Subjects", icon: "▤" },
+    { to: "/timetable", label: "Timetable", icon: "◷" },
+    { to: "/school-profile", label: "School Profile", icon: "⌂" }
+  ];
 
+  const principalLinks = [
     { to: "/dashboard", label: "Dashboard", icon: "⌂" },
     { to: "/students", label: "Students", icon: "♙" },
     { to: "/staffs", label: "Staffing", icon: "♧" },
@@ -47,10 +60,27 @@ function Sidebar() {
     { to: "/add-logins", label: "Add Logins", icon: "♙" }
   ];
 
-  const links =
-    isSecretary && !isInsideSchool
-      ? secretaryLinks
-      : schoolLinks;
+  let links;
+  let caption;
+
+  if (isSuperAdmin) {
+    links = superAdminLinks;
+    caption = "SUPER ADMIN WORKSPACE";
+  } else if (isSecretary) {
+    links = isInsideSchool
+      ? secretarySchoolLinks
+      : secretaryLinks;
+
+    caption = isInsideSchool
+      ? "SCHOOL VIEW"
+      : "SECRETARY WORKSPACE";
+  } else if (isPrincipal) {
+    links = principalLinks;
+    caption = "PRINCIPAL WORKSPACE";
+  } else {
+    links = [];
+    caption = "SCHOOL WORKSPACE";
+  }
 
   return (
     <aside className="sidebar">
@@ -61,11 +91,7 @@ function Sidebar() {
         </span>
       </NavLink>
 
-      <p className="sidebar-caption">
-        {isSecretary && !isInsideSchool
-          ? "SECRETARY WORKSPACE"
-          : "SCHOOL WORKSPACE"}
-      </p>
+      <p className="sidebar-caption">{caption}</p>
 
       <nav className="sidebar-nav" aria-label="Main navigation">
         {links.map(({ to, label, icon }) => (
