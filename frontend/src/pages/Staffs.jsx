@@ -1,9 +1,28 @@
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import "./Staffs.css";
 
+const normalizeTeacherHeader = (value) =>
+  String(value ?? "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+
+const teacherUpdateFields = {
+  fullName: ["name", "teachername", "staffname", "fullname"],
+  designation: ["designation", "role"],
+  mainSubject: ["subjects", "subject", "mainsubject"],
+  otherSubjects: ["othersubjects"],
+  highestQualification: ["qualification", "qualifications", "highestqualification"],
+  professionalQualification: ["professionalqualification"],
+  tetStatus: ["tet", "tetstatus"],
+  appointmentType: ["appointment", "appointmenttype", "employmenttype"],
+  dateOfJoining: ["dateofjoining"],
+  experience: ["experience", "totalexperience"],
+  trainingHours: ["traininghours", "cpdtraininghours"],
+  maxPeriods: ["maxperiods", "maxperiodsperweek"],
+};
+
 function Staffs() {
+  const updateFileInputRef = useRef(null);
   const user = JSON.parse(localStorage.getItem("user") || "{}");
   const params = new URLSearchParams(window.location.search);
 
@@ -110,6 +129,7 @@ function Staffs() {
   const [appointmentFilter, setAppointmentFilter] = useState("All");
   const [message, setMessage] = useState("");
   const [showAddForm, setShowAddForm] = useState(false);
+  const [updating, setUpdating] = useState(false);
 
   const emptyForm = {
     id: "",
@@ -220,6 +240,122 @@ function Staffs() {
     setMessage("Staff added successfully.");
   };
 
+  const handleUpdateImport = async (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setUpdating(true);
+    setMessage("");
+
+    try {
+      const workbook = XLSX.read(await file.arrayBuffer(), {
+        type: "array",
+        cellDates: false,
+      });
+      const sheetName = workbook.SheetNames[0];
+
+      if (!sheetName) {
+        throw new Error("No worksheet found in the selected file.");
+      }
+
+      const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], {
+        defval: "",
+        raw: false,
+      });
+
+      if (!rows.length) {
+        throw new Error("The selected file contains no teacher records.");
+      }
+
+      const headers = Object.keys(rows[0]).map(normalizeTeacherHeader);
+      const idAliases = ["id", "teacherid", "staffid", "employeeid"];
+      if (!idAliases.some((alias) => headers.includes(alias))) {
+        throw new Error("A teacher ID column is required to match records.");
+      }
+      if (
+        !Object.values(teacherUpdateFields).some((aliases) =>
+          aliases.some((alias) => headers.includes(alias))
+        )
+      ) {
+        throw new Error("No teacher detail columns were found in the file.");
+      }
+
+      const readField = (row, aliases) => {
+        const key = Object.keys(row).find((header) =>
+          aliases.includes(normalizeTeacherHeader(header))
+        );
+        return key ? String(row[key] ?? "").trim() : "";
+      };
+
+      const seenIds = new Set();
+      const updatesById = new Map();
+      let skippedNoId = 0;
+      let skippedUnknownId = 0;
+      let matchedTeachers = 0;
+
+      rows.forEach((row) => {
+        const id = readField(row, idAliases);
+        const normalizedId = normalizeTeacherHeader(id);
+
+        if (!normalizedId) {
+          skippedNoId += 1;
+          return;
+        }
+        if (seenIds.has(normalizedId)) {
+          throw new Error(`Teacher ID "${id}" appears more than once in the file.`);
+        }
+        seenIds.add(normalizedId);
+
+        const existingTeacher = staff.find(
+          (person) => normalizeTeacherHeader(person.id) === normalizedId
+        );
+        if (!existingTeacher) {
+          skippedUnknownId += 1;
+          return;
+        }
+        matchedTeachers += 1;
+
+        const updatedTeacher = { ...existingTeacher };
+        Object.entries(teacherUpdateFields).forEach(([field, aliases]) => {
+          const value = readField(row, aliases);
+          if (value) updatedTeacher[field] = value;
+        });
+
+        if (
+          Object.keys(updatedTeacher).some(
+            (key) => updatedTeacher[key] !== existingTeacher[key]
+          )
+        ) {
+          updatesById.set(normalizedId, updatedTeacher);
+        }
+      });
+
+      if (!updatesById.size) {
+        if (matchedTeachers) {
+          throw new Error("Matching teachers were found, but no non-empty details changed.");
+        }
+        throw new Error("No matching teacher IDs were found; no records were changed.");
+      }
+
+      const updatedStaff = staff.map(
+        (person) =>
+          updatesById.get(normalizeTeacherHeader(person.id)) || person
+      );
+      saveStaff(updatedStaff);
+
+      const skipped = skippedNoId + skippedUnknownId;
+      setMessage(
+        `Updated ${updatesById.size} teacher${updatesById.size === 1 ? "" : "s"}.${skipped ? ` Skipped ${skipped} row${skipped === 1 ? "" : "s"} (${skippedNoId} without an ID, ${skippedUnknownId} ID${skippedUnknownId === 1 ? "" : "s"} not found).` : ""}`
+      );
+    } catch (error) {
+      console.error("Teacher import error:", error);
+      setMessage(error instanceof Error ? error.message : "Teacher import failed.");
+    } finally {
+      setUpdating(false);
+      event.target.value = "";
+    }
+  };
+
   const designations = useMemo(
     () => [
       ...new Set(staff.map((item) => item.designation).filter(Boolean)),
@@ -278,6 +414,35 @@ function Staffs() {
     XLSX.writeFile(workbook, "Faculty_Staff_Details.xlsx");
   };
 
+  const handleExportCsv = () => {
+    if (!staff.length) {
+      setMessage("No faculty data available to export.");
+      return;
+    }
+
+    const exportData = staff.map((item) => ({
+      ID: item.id,
+      Name: item.fullName,
+      Designation: item.designation,
+      Subjects: item.mainSubject,
+      Qualification: item.highestQualification,
+      TET: item.tetStatus,
+      Appointment: item.appointmentType,
+    }));
+    const worksheet = XLSX.utils.json_to_sheet(exportData);
+    const csv = XLSX.utils.sheet_to_csv(worksheet);
+    const blob = new Blob(["\uFEFF", csv], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = "staff-list.csv";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  };
+
   const handleDelete = () => {
     if (!staff.length) return;
 
@@ -293,7 +458,16 @@ function Staffs() {
         <h1>Staff Management</h1>
 
         <div className="staff-header-actions">
+          <input
+            ref={updateFileInputRef}
+            type="file"
+            accept=".csv,.xlsx,.xls"
+            onChange={handleUpdateImport}
+            hidden
+          />
+
           <button
+            type="button"
             className="staff-import-btn"
             onClick={() => {
               setShowAddForm(!showAddForm);
@@ -304,6 +478,16 @@ function Staffs() {
           </button>
 
           <button
+            type="button"
+            className="staff-import-btn"
+            onClick={() => updateFileInputRef.current?.click()}
+            disabled={updating || !staff.length}
+          >
+            {updating ? "Updating..." : "Update by ID"}
+          </button>
+
+          <button
+            type="button"
             className="staff-export-btn"
             onClick={handleExport}
             disabled={!staff.length}
@@ -312,6 +496,16 @@ function Staffs() {
           </button>
 
           <button
+            type="button"
+            className="staff-export-btn"
+            onClick={handleExportCsv}
+            disabled={!staff.length}
+          >
+            Export CSV
+          </button>
+
+          <button
+            type="button"
             className="staff-delete-btn"
             onClick={handleDelete}
             disabled={!staff.length}

@@ -9,9 +9,12 @@ import {
 
 import DashboardLayout from './layouts/DashboardLayout';
 
+import Academics from './pages/Academics';
 import Dashboard from './pages/Dashboard';
 import Login from './pages/Login';
+import Reports from './pages/Reports';
 import Schools from './pages/Schools';
+import SchoolDashboard from './pages/Schoolprofile';
 import Students from './pages/Students';
 import Staffs from './pages/Staffs';
 import Subjects from './pages/Subjects';
@@ -55,7 +58,10 @@ function AppRoutes() {
 
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/login" replace />} />
+      <Route
+        path="/"
+        element={<Navigate to="/login" replace />}
+      />
 
       <Route
         path="/login"
@@ -63,16 +69,65 @@ function AppRoutes() {
       />
 
       <Route element={<DashboardLayout />}>
-        <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/schools" element={<Schools />} />
-        <Route path="/students" element={<Students />} />
-        <Route path="/staffs" element={<Staffs />} />
-        <Route path="/subjects" element={<Subjects />} />
-        <Route path="/timetable" element={<Timetable />} />
-        <Route path="/add-logins" element={<AddLogins />} />
+
+        <Route
+          path="/dashboard"
+          element={<Dashboard />}
+        />
+
+        <Route
+          path="/academics"
+          element={<Academics />}
+        />
+
+        <Route
+          path="/schools"
+          element={<Schools />}
+        />
+
+        {/* School Dashboard */}
+        <Route
+          path="/school-dashboard"
+          element={<SchoolDashboard />}
+        />
+
+        <Route
+          path="/students"
+          element={<Students />}
+        />
+
+        <Route
+          path="/staffs"
+          element={<Staffs />}
+        />
+
+        <Route
+          path="/subjects"
+          element={<Subjects />}
+        />
+
+        <Route
+          path="/timetable"
+          element={<Timetable />}
+        />
+
+        <Route
+          path="/reports"
+          element={<Reports />}
+        />
+
+        <Route
+          path="/add-logins"
+          element={<AddLogins />}
+        />
+
       </Route>
 
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      <Route
+        path="*"
+        element={<Navigate to="/dashboard" replace />}
+      />
+
     </Routes>
   );
 }

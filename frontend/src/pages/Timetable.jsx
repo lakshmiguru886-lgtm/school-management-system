@@ -1,7 +1,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
-import { generateTimetables } from "../utils/timetableGenerator";
+import { generateTimetables } from "../utils/timetablegenerator";
 import "./Timetable.css";
 
 const getSchoolId = () => {

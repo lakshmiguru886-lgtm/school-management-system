@@ -15,7 +15,10 @@ function Sidebar() {
     "/staffs",
     "/subjects",
     "/timetable",
-    "/school-profile"
+    "/school-profile",
+    "/academics",
+    "/reports",
+    "/school-dashboard"
   ];
 
   const hasSelectedSchool = Boolean(
@@ -45,17 +48,22 @@ function Sidebar() {
     { to: "/dashboard", label: "Dashboard", icon: "⌂" },
     { to: "/students", label: "Students", icon: "♙" },
     { to: "/staffs", label: "Staffing", icon: "♧" },
+    { to: "/academics", label: "Academics", icon: "▤" },
     { to: "/subjects", label: "Subjects", icon: "▤" },
     { to: "/timetable", label: "Timetable", icon: "◷" },
+    { to: "/reports", label: "Reports", icon: "▥" },
     { to: "/school-profile", label: "School Profile", icon: "⌂" }
   ];
 
   const principalLinks = [
     { to: "/dashboard", label: "Dashboard", icon: "⌂" },
+    { to: "/school-dashboard", label: "School Dashboard", icon: "🏫" },
     { to: "/students", label: "Students", icon: "♙" },
     { to: "/staffs", label: "Staffing", icon: "♧" },
+    { to: "/academics", label: "Academics", icon: "▤" },
     { to: "/subjects", label: "Subjects", icon: "▤" },
     { to: "/timetable", label: "Timetable", icon: "◷" },
+    { to: "/reports", label: "Reports", icon: "▥" },
     { to: "/school-profile", label: "School Profile", icon: "⌂" },
     { to: "/add-logins", label: "Add Logins", icon: "♙" }
   ];
@@ -67,13 +75,8 @@ function Sidebar() {
     links = superAdminLinks;
     caption = "SUPER ADMIN WORKSPACE";
   } else if (isSecretary) {
-    links = isInsideSchool
-      ? secretarySchoolLinks
-      : secretaryLinks;
-
-    caption = isInsideSchool
-      ? "SCHOOL VIEW"
-      : "SECRETARY WORKSPACE";
+    links = isInsideSchool ? secretarySchoolLinks : secretaryLinks;
+    caption = isInsideSchool ? "SCHOOL VIEW" : "SECRETARY WORKSPACE";
   } else if (isPrincipal) {
     links = principalLinks;
     caption = "PRINCIPAL WORKSPACE";

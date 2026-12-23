@@ -1,0 +1,426 @@
+
+/* Main Dashboard */
+
+.school-dashboard-page {
+  width: 100%;
+  color: #1e293b;
+  box-sizing: border-box;
+}
+
+/* Dashboard Heading */
+
+.school-dashboard-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 25px;
+}
+
+.school-overview-label {
+  display: block;
+  color: #3267df;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  margin-bottom: 12px;
+}
+
+.school-dashboard-heading h1 {
+  font-size: 28px;
+  color: #172554;
+  margin: 0 0 8px;
+  font-weight: 700;
+}
+
+.school-dashboard-heading p {
+  font-size: 14px;
+  color: #8792a5;
+  margin: 0;
+}
+
+/* Dashboard Sections */
+
+.school-dashboard-section {
+  margin-bottom: 25px;
+}
+
+.school-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 17px;
+}
+
+.school-section-header h2 {
+  font-size: 19px;
+  font-weight: 700;
+  color: #1e293b;
+  margin: 0 0 7px;
+}
+
+.school-section-header p {
+  font-size: 13px;
+  color: #8792a5;
+  margin: 0;
+}
+
+/* Statistics Cards */
+
+.school-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.school-stat-card {
+  min-width: 0;
+  min-height: 100px;
+  padding: 18px;
+  background: #ffffff;
+  border: 1px solid #edf0f5;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.025);
+  transition: transform 0.2s ease;
+}
+
+.school-stat-card:hover {
+  transform: translateY(-3px);
+}
+
+.school-stat-icon {
+  width: 45px;
+  height: 45px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: #eff6ff;
+  color: #3267df;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.school-stat-info {
+  min-width: 0;
+}
+
+.school-stat-info p {
+  font-size: 12px;
+  color: #8490a2;
+  margin: 0 0 7px;
+}
+
+.school-stat-info h2 {
+  font-size: 23px;
+  color: #172554;
+  font-weight: 700;
+  margin: 0;
+}
+
+/* Teacher Ratio */
+
+.school-ratio-badge {
+  background: #eaf2ff;
+  color: #2563eb;
+  border-radius: 20px;
+  padding: 9px 15px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.school-teacher-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.school-teacher-card {
+  background: #ffffff;
+  border: 1px solid #edf0f5;
+  border-radius: 12px;
+  padding: 19px;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+  min-height: 100px;
+}
+
+.school-teacher-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.blue-icon {
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.green-icon {
+  background: #e9f8f0;
+  color: #15945b;
+}
+
+.red-icon {
+  background: #fff0ed;
+  color: #dc4444;
+}
+
+.purple-icon {
+  background: #f2edff;
+  color: #7045a6;
+}
+
+.school-teacher-card p {
+  color: #8490a2;
+  font-size: 12px;
+  margin: 0 0 7px;
+}
+
+.school-teacher-card h2 {
+  font-size: 24px;
+  color: #172554;
+  margin: 0;
+  font-weight: 700;
+}
+
+/* Availability Progress */
+
+.school-availability-card {
+  background: #ffffff;
+  border: 1px solid #edf0f5;
+  border-radius: 12px;
+  padding: 20px;
+  margin-top: 15px;
+}
+
+.school-availability-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.school-availability-heading h3 {
+  font-size: 14px;
+  color: #334155;
+  margin: 0;
+}
+
+.school-availability-heading strong {
+  font-size: 15px;
+  color: #15945b;
+}
+
+.school-progress-track {
+  width: 100%;
+  height: 10px;
+  background: #edf0f5;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.school-progress-fill {
+  height: 100%;
+  background: #16a36a;
+  border-radius: 20px;
+  transition: width 0.4s ease;
+}
+
+.school-availability-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  margin-top: 13px;
+}
+
+.school-availability-details span {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.school-available-text {
+  color: #15945b;
+}
+
+.school-shortage-text {
+  color: #dc4444;
+}
+
+/* Certificate Cards */
+
+.school-certificate-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.school-certificate-card {
+  background: #ffffff;
+  border: 1px solid #edf0f5;
+  border-radius: 12px;
+  padding: 20px;
+  min-width: 0;
+  transition: transform 0.2s ease;
+}
+
+.school-certificate-card:hover {
+  transform: translateY(-3px);
+}
+
+.school-certificate-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+.school-certificate-icon {
+  width: 43px;
+  height: 43px;
+  border-radius: 11px;
+  background: #eff6ff;
+  color: #3267df;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.school-dashboard-page svg {
+  display: block;
+}
+
+.school-certificate-footer .school-renewal-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.school-certificate-number {
+  font-size: 12px;
+  color: #a0aabc;
+  font-weight: 700;
+}
+
+.school-certificate-card h3 {
+  color: #1e293b;
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0 0 7px;
+}
+
+.school-certificate-card p {
+  color: #8490a2;
+  font-size: 12px;
+  margin: 0 0 17px;
+}
+
+.school-certificate-footer {
+  border-top: 1px solid #edf0f5;
+  padding-top: 13px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.school-certificate-footer span {
+  font-size: 11px;
+  color: #64748b;
+}
+
+.school-certificate-footer .school-certificate-date {
+  color: #3267df;
+  font-weight: 600;
+}
+
+/* Tablet */
+
+@media (max-width: 1100px) {
+  .school-stats-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .school-teacher-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .school-certificate-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Mobile */
+
+@media (max-width: 650px) {
+  .school-dashboard-heading h1 {
+    font-size: 23px;
+  }
+
+  .school-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .school-stat-card {
+    padding: 12px;
+    gap: 9px;
+    min-height: 85px;
+  }
+
+  .school-stat-icon {
+    width: 36px;
+    height: 36px;
+    font-size: 19px;
+  }
+
+  .school-stat-info h2 {
+    font-size: 19px;
+  }
+
+  .school-stat-info p {
+    font-size: 11px;
+  }
+
+  .school-teacher-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .school-teacher-card {
+    padding: 12px;
+    gap: 9px;
+  }
+
+  .school-teacher-card h2 {
+    font-size: 20px;
+  }
+
+  .school-teacher-icon {
+    width: 35px;
+    height: 35px;
+    font-size: 18px;
+  }
+
+  .school-section-header {
+    align-items: flex-start;
+  }
+
+  .school-certificate-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .school-ratio-badge {
+    padding: 8px 10px;
+  }
+}
