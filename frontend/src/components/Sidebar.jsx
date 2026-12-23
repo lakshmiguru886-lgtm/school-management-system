@@ -13,7 +13,9 @@ function Sidebar() {
     "/staffs",
     "/subjects",
     "/timetable",
-    "/school-profile",
+    "/academics",
+    "/reports",
+    "/school-dashboard",
     "/add-logins"
   ];
 
@@ -24,7 +26,8 @@ function Sidebar() {
 
   const isInsideSchool =
     schoolPaths.some(path => location.pathname.startsWith(path)) ||
-    (isSecretary && hasSelectedSchool &&
+    (isSecretary &&
+      hasSelectedSchool &&
       location.pathname === "/dashboard");
 
   const secretaryLinks = [
@@ -39,11 +42,18 @@ function Sidebar() {
       : []),
 
     { to: "/dashboard", label: "Dashboard", icon: "⌂" },
+    {
+      to: "/school-dashboard",
+      label: "School Dashboard",
+      icon: "🏫"
+    },
     { to: "/students", label: "Students", icon: "♙" },
     { to: "/staffs", label: "Staffing", icon: "♧" },
+    { to: "/academics", label: "Academics", icon: "▤" },
     { to: "/subjects", label: "Subjects", icon: "▤" },
     { to: "/timetable", label: "Timetable", icon: "◷" },
-    { to: "/school-profile", label: "School Profile", icon: "⌂" },
+    { to: "/reports", label: "Reports", icon: "▥" },
+
     { to: "/add-logins", label: "Add Logins", icon: "♙" }
   ];
 
@@ -54,6 +64,7 @@ function Sidebar() {
 
   return (
     <aside className="sidebar">
+
       <NavLink className="sidebar-brand" to="/dashboard">
         <span className="brand-mark">S</span>
         <span>
@@ -68,6 +79,7 @@ function Sidebar() {
       </p>
 
       <nav className="sidebar-nav" aria-label="Main navigation">
+
         {links.map(({ to, label, icon }) => (
           <NavLink
             key={to}
@@ -80,14 +92,17 @@ function Sidebar() {
             <span className="sidebar-icon" aria-hidden="true">
               {icon}
             </span>
+
             <span>{label}</span>
           </NavLink>
         ))}
+
       </nav>
 
       <div className="sidebar-footer">
         School management made simple
       </div>
+
     </aside>
   );
 }
