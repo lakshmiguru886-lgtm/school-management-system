@@ -46,6 +46,7 @@ function Sidebar() {
   const secretarySchoolLinks = [
     { to: "/schools", label: "All Schools", icon: "▦" },
     { to: "/dashboard", label: "Dashboard", icon: "⌂" },
+    { to: "/school-dashboard", label: "School Dashboard", icon: "🏫" },
     { to: "/students", label: "Students", icon: "♙" },
     { to: "/staffs", label: "Staffing", icon: "♧" },
     { to: "/academics", label: "Academics", icon: "▤" },
