@@ -1,19 +1,177 @@
 
-import React from "react";
+import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import "./Schoolprofile.css";
 
-const schoolData = {
-  teachingFaculty: 72,
-  nonTeachingFaculty: 18,
-  totalStudents: 824,
-  classes: 19,
-  sections: 32,
-  boys: 438,
-  girls: 386,
-  availableTeachers: 25,
+const RATIO = 36;
+
+const normalizeHeader = (value) =>
+  String(value ?? "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+
+const getSchoolId = (search) => {
+  const user = JSON.parse(localStorage.getItem("user") || "{}");
+  const params = new URLSearchParams(search);
+
+  return (
+    params.get("school_id") ||
+    localStorage.getItem("activeSchoolId") ||
+    localStorage.getItem("selectedSchoolId") ||
+    user.school_id ||
+    user.schoolId ||
+    null
+  );
 };
 
-const RATIO = 36;
+const getStorageKeys = (schoolId) => {
+  const schoolKey = schoolId || "default";
+
+  return {
+    studentSummary: `school-${schoolId}-class-summary`,
+    staff: `school-${schoolKey}-faculty-data`,
+    workbook: `school-${schoolKey}-timetable-source`,
+  };
+};
+
+const readStoredValue = (key, label, errors) => {
+  const storedValue = localStorage.getItem(key);
+  if (storedValue === null) return null;
+
+  try {
+    return JSON.parse(storedValue);
+  } catch (error) {
+    console.error(`Could not load ${label}:`, error);
+    errors.push(`${label} data could not be loaded.`);
+    return null;
+  }
+};
+
+const getRowValue = (row, ...aliases) => {
+  if (!row || typeof row !== "object") return "";
+
+  const normalizedAliases = aliases.map(normalizeHeader);
+  const key = Object.keys(row).find((header) =>
+    normalizedAliases.includes(normalizeHeader(header))
+  );
+
+  return key ? String(row[key] ?? "").trim() : "";
+};
+
+const getCount = (value) => {
+  const count = Number(value);
+  return Number.isFinite(count) ? Math.max(0, count) : 0;
+};
+
+const isTeachingDesignation = (designation) => {
+  const normalized = normalizeHeader(designation);
+
+  if (normalized.includes("nonteaching") || normalized.includes("nonteacher")) {
+    return false;
+  }
+
+  return [
+    "teacher",
+    "teaching",
+    "professor",
+    "lecturer",
+    "principal",
+    "headmaster",
+    "headmistress",
+    "instructor",
+    "tutor",
+    "educator",
+    "faculty",
+    "coach",
+    "master",
+  ].some((title) => normalized.includes(title));
+};
+
+const loadSchoolData = (schoolId) => {
+  const errors = [];
+  const keys = getStorageKeys(schoolId);
+  const summary = readStoredValue(
+    keys.studentSummary,
+    "Student summary",
+    errors
+  );
+  const workbook = readStoredValue(
+    keys.workbook,
+    "Faculty workbook",
+    errors
+  );
+  const savedStaff = readStoredValue(keys.staff, "Staff records", errors);
+
+  const classes = Array.isArray(summary?.classes) ? summary.classes : [];
+  if (summary && !Array.isArray(summary.classes)) {
+    errors.push("Student summary has an invalid format.");
+  }
+
+  const validClasses = classes.filter(
+    (item) => item && typeof item === "object"
+  );
+  if (validClasses.length !== classes.length) {
+    errors.push("Some class records could not be read.");
+  }
+
+  let staffRows = [];
+  if (workbook?.Faculty !== undefined) {
+    if (Array.isArray(workbook.Faculty)) {
+      staffRows = workbook.Faculty;
+    } else {
+      errors.push("Faculty workbook data has an invalid format.");
+    }
+  } else if (Array.isArray(savedStaff)) {
+    staffRows = savedStaff;
+  } else if (savedStaff !== null) {
+    errors.push("Staff records have an invalid format.");
+  }
+
+  const staff = staffRows
+    .map((row) => ({
+      fullName: getRowValue(
+        row,
+        "Full Name",
+        "Full Name *",
+        "Faculty Name",
+        "Name"
+      ),
+      designation: getRowValue(row, "Designation", "Designation *", "Role"),
+    }))
+    .filter((person) => person.fullName);
+
+  const boys = validClasses.reduce(
+    (total, item) => total + getCount(item.boys),
+    0
+  );
+  const girls = validClasses.reduce(
+    (total, item) => total + getCount(item.girls),
+    0
+  );
+  const teachingFaculty = staff.filter((person) =>
+    isTeachingDesignation(person.designation)
+  ).length;
+
+  return {
+    teachingFaculty,
+    nonTeachingFaculty: staff.length - teachingFaculty,
+    availableTeachers: teachingFaculty,
+    totalStudents: boys + girls,
+    classes: validClasses.length,
+    sections: validClasses.reduce(
+      (total, item) =>
+        total +
+        getCount(
+          item.sectionCount ??
+            (Array.isArray(item.sections) ? item.sections.length : 0)
+        ),
+      0
+    ),
+    boys,
+    girls,
+    hasStudentData: validClasses.length > 0,
+    hasStaffData: staff.length > 0,
+    errorMessage: errors.join(" "),
+  };
+};
 
 const certificates = [
   {
@@ -155,6 +313,32 @@ function DashboardIcon({ name, size = 22 }) {
 }
 
 function SchoolDashboard() {
+  const location = useLocation();
+  const schoolId = getSchoolId(location.search);
+  const storageKeys = getStorageKeys(schoolId);
+  const [, setStorageVersion] = useState(0);
+
+  useEffect(() => {
+    const watchedKeys = new Set([
+      storageKeys.studentSummary,
+      storageKeys.staff,
+      storageKeys.workbook,
+      "activeSchoolId",
+      "selectedSchoolId",
+      "user",
+    ]);
+    const handleStorage = (event) => {
+      if (!event.key || watchedKeys.has(event.key)) {
+        setStorageVersion((version) => version + 1);
+      }
+    };
+
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, [storageKeys.studentSummary, storageKeys.staff, storageKeys.workbook]);
+
+  const schoolData = loadSchoolData(schoolId);
+
   const requiredTeachers = Math.ceil(
     schoolData.totalStudents / RATIO
   );
@@ -227,10 +411,23 @@ function SchoolDashboard() {
           <h1>School Dashboard</h1>
 
           <p>
-            School Management System - Overall Statistics
+            Automatically synced with Students and Staffs records
           </p>
         </div>
       </div>
+
+      {schoolData.errorMessage && (
+        <p className="school-dashboard-message" role="alert">
+          {schoolData.errorMessage}
+        </p>
+      )}
+
+      {!schoolData.hasStudentData && !schoolData.hasStaffData && (
+        <p className="school-dashboard-note" role="status">
+          Import student and faculty records in the Students and Staffs
+          sections to populate these statistics.
+        </p>
+      )}
 
       {/* Statistics Cards */}
       <section className="school-dashboard-section">

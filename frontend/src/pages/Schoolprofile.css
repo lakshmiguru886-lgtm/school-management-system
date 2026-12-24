@@ -38,6 +38,28 @@
   margin: 0;
 }
 
+.school-dashboard-message,
+.school-dashboard-note {
+  margin: -8px 0 22px;
+  padding: 12px 14px;
+  border: 1px solid;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.school-dashboard-message {
+  border-color: #fed7aa;
+  background: #fff7ed;
+  color: #9a3412;
+}
+
+.school-dashboard-note {
+  border-color: #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
 /* Dashboard Sections */
 
 .school-dashboard-section {

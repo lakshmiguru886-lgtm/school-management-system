@@ -75,8 +75,14 @@ const loadSavedData = (key) => {
 };
 
 export default function Students() {
-  const schoolId = new URLSearchParams(window.location.search)
-    .get("school_id");
+  const params = new URLSearchParams(window.location.search);
+  const user = JSON.parse(localStorage.getItem("user") || "{}");
+  const schoolId =
+    params.get("school_id") ||
+    localStorage.getItem("activeSchoolId") ||
+    localStorage.getItem("selectedSchoolId") ||
+    user.school_id ||
+    user.schoolId;
 
   const storageKey = `school-${schoolId}-class-summary`;
   const timetableStorageKey = `school-${schoolId}-timetable-source`;

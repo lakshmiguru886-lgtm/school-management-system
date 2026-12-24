@@ -48,7 +48,7 @@ function Schools() {
     localStorage.setItem('activeSchoolId', String(schoolId));
     localStorage.setItem('selectedSchoolId', String(schoolId));
 
-    navigate(`/students?school_id=${schoolId}`);
+    navigate(`/school-dashboard?school_id=${schoolId}`);
   };
 
   // Add school
